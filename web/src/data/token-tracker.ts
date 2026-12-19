@@ -4,7 +4,10 @@
 // amount and the owner. So the node cannot list "the tokens of a key", and someone has to know the
 // states. The sources, in order:
 // 1. The indexer's `GET /v1/token-utxos`. An indexer without the route is skipped silently.
-// 2. This local tracker. It learns candidate outpoints from the app's own transactions
+// 2. kascov.io's live cells of this key, when a holdings source is configured. The indexer only
+//    knows holdings created after it started, so a wallet whose tokens have not moved since then
+//    would otherwise look empty. kascov is a lead, never an authority.
+// 3. This local tracker. It learns candidate outpoints from the app's own transactions
 //    (`trackFromBuilt`) and from manual import. Those are issuance outputs and the token change
 //    outputs of placements, cancels and sends.
 // Whatever the source, every candidate is verified against the node before it is offered for
@@ -38,6 +41,7 @@ import type { KobWasm } from '../kob/wasm';
 import type { NodeApi } from './node';
 import type { IndexerApi } from './indexer';
 import type { TokenUtxoView } from './indexer-types';
+import type { HoldingCandidate, KascovHoldings } from './kascov-holdings';
 import { spkStringToAddress, normalizeNetwork, type KaspaSdk } from './kaspa-sdk';
 import type { StorageLike } from '../config';
 import { defaultStorage } from '../config';
@@ -96,6 +100,11 @@ export interface TokenTrackerDeps {
   storage?: StorageLike | null;
   /** The optional first source. Only `tokenUtxos` is used. */
   indexer?: Pick<IndexerApi, 'tokenUtxos'> | null;
+  /**
+   * Live cells of this key from a full token index. Used when the KOB indexer started after the
+   * holding was created. Every cell is still verified on the node.
+   */
+  holdings?: Pick<KascovHoldings, 'forToken' | 'forOwner'> | null;
   now?: () => number;
   /** How long an unverifiable candidate is kept before it is pruned (default 15 min). */
   pendingGraceMs?: number;
@@ -191,6 +200,7 @@ export class TokenTracker {
   private readonly network: string;
   private readonly storage: StorageLike;
   private readonly indexer: Pick<IndexerApi, 'tokenUtxos'> | null;
+  private readonly holdings: Pick<KascovHoldings, 'forToken' | 'forOwner'> | null;
   private readonly now: () => number;
   private readonly graceMs: number;
   /**
@@ -211,6 +221,7 @@ export class TokenTracker {
     this.network = normalizeNetwork(d.network);
     this.storage = (d.storage === undefined ? defaultStorage() : d.storage) ?? new MemoryStorage();
     this.indexer = d.indexer ?? null;
+    this.holdings = d.holdings ?? null;
     this.now = d.now ?? Date.now;
     this.graceMs = d.pendingGraceMs ?? 15 * 60_000;
     this.missSpacingMs = Math.max(1000, Math.floor(this.graceMs / 10));
@@ -492,18 +503,21 @@ export class TokenTracker {
     const covId = token.covenantId.toLowerCase();
     const localForToken = this.load(me).filter((t) => t.tokenCovId === covId);
     const { answered: indexerAnswered, items: fromIndexer } = await this.fromIndexer(me, { ...token, covenantId: covId });
+    const fromHoldings = await this.fromHoldings(me, { covenantId: covId, program: token.program });
     // An outpoint the indexer also lists stays in the local list. After an indexer reset to a fresh
     // database, neither source would know such holdings otherwise. They dedupe in the map below
     // and are pruned like any other candidate once spent.
 
     const byOutpoint = new Map<string, TrackedToken>();
-    for (const c of [...fromIndexer, ...localForToken]) byOutpoint.set(`${outpointKey(c.transactionId, c.index)}:${c.state.amount}`, c);
+    for (const c of [...fromIndexer, ...fromHoldings, ...localForToken]) byOutpoint.set(`${outpointKey(c.transactionId, c.index)}:${c.state.amount}:${c.program}`, c);
     const candidates = [...byOutpoint.values()];
     if (candidates.length === 0) return [];
 
     const { verified: result, contradicted, answered } = await this.verifyOnNode(candidates);
     if (!indexerAnswered && fromIndexer.length) this.forgetUnverified(`${me}|${covId}`, new Set(result.keys()));
-    this.settle(me, covId, { queried: new Set(localForToken.map((t) => outpointKey(t.transactionId, t.index))), verified: new Set(result.keys()), contradicted, answerEmpty: !answered });
+    this.rememberVerified(me, fromHoldings, result);
+    const localNow = this.load(me).filter((t) => t.tokenCovId === covId);
+    this.settle(me, covId, { queried: new Set(localNow.map((t) => outpointKey(t.transactionId, t.index))), verified: new Set(result.keys()), contradicted, answerEmpty: !answered });
     return [...result.values()].map(({ program: _p, ...u }) => u as TokenUtxo).sort(byAmountDesc);
   }
 
@@ -548,10 +562,11 @@ export class TokenTracker {
    *
    * It covers the registry's tokens and the others. The candidates are the indexer's holdings of
    * the owner (`GET /v1/token-utxos?owner=`, every token of a pinned program) and the local
-   * candidates of every token. Besides the key-owned UTXOs the builders spend, it keeps KRON
-   * pubkey-owned ones (`id_type` 0) for display only. Never pass those to a builder. `skip` names
-   * tokens whose key-owned UTXOs the caller already reads with `tokenUtxosFor`. It is read-only and
-   * does not change the local store. The result is sorted by token, then largest amount first.
+   * candidates of every token, and the live cells kascov names for this key. Besides the key-owned
+   * UTXOs the builders spend, it keeps KRON pubkey-owned ones (`id_type` 0) for display only. Never
+   * pass those to a builder. `skip` names tokens whose key-owned UTXOs the caller already reads
+   * with `tokenUtxosFor`. A kascov cell is stored only after the node confirms it. The result is
+   * sorted by token, then largest amount first.
    */
   async heldTokens(pubkey: Hex, o: { skip?: ReadonlySet<Hex> } = {}): Promise<HeldTokenUtxo[]> {
     const me = pubkey.toLowerCase();
@@ -559,11 +574,13 @@ export class TokenTracker {
     const wanted = (c: TrackedToken) =>
       (isKeyOwned(c.state, c.program) || isKronUnspendable(c.state, c.program)) && !(skip.has(c.tokenCovId) && isKeyOwned(c.state, c.program));
     const fromIndexer = (await this.allFromIndexer(me)).filter(wanted);
+    const fromHoldings = (await this.fromHoldings(me)).filter(wanted);
     const local = this.load(me).filter(wanted);
     const byClaim = new Map<string, TrackedToken>();
-    for (const c of [...fromIndexer, ...local]) byClaim.set(`${outpointKey(c.transactionId, c.index)}:${c.state.amount}`, c);
+    for (const c of [...fromIndexer, ...fromHoldings, ...local]) byClaim.set(`${outpointKey(c.transactionId, c.index)}:${c.state.amount}:${c.program}`, c);
     if (byClaim.size === 0) return [];
     const { verified } = await this.verifyOnNode([...byClaim.values()], true);
+    this.rememberVerified(me, fromHoldings, verified);
     return [...verified.values()].sort((a, b) => (a.covenantId === b.covenantId ? byAmountDesc(a, b) : a.covenantId < b.covenantId ? -1 : 1));
   }
 
@@ -651,6 +668,35 @@ export class TokenTracker {
    * The indexer's holdings of an owner, of any token. Views without a state, or of a program this
    * build does not pin, are left out.
    */
+  /** kascov cells of this key. A failed read adds nothing. */
+  private async fromHoldings(me: Hex, token?: { covenantId: Hex; program: TokenProgram }): Promise<TrackedToken[]> {
+    if (!this.holdings) return [];
+    let rows: HoldingCandidate[];
+    try {
+      rows = token ? await this.holdings.forToken(me, token) : await this.holdings.forOwner(me);
+    } catch {
+      return [];
+    }
+    const out: TrackedToken[] = [];
+    for (const v of rows) {
+      if (token && (v.tokenCovId !== token.covenantId || v.program !== token.program)) continue;
+      if (!PROGRAMS.includes(v.program) || v.state.owner.toLowerCase() !== me) continue;
+      if (isKronState(v.state) !== (familyOfProgram(v.program) === 'kron')) continue;
+      const c = sanitizeTracked({ transactionId: v.transactionId, index: v.index, tokenCovId: v.tokenCovId, program: v.program, state: v.state, carrier: v.carrier, addedAt: this.now() }, this.now());
+      if (c) out.push(c);
+    }
+    return out;
+  }
+
+  /** Keeps a kascov cell the node confirmed, so a later read still finds it if kascov is down. */
+  private rememberVerified(me: Hex, candidates: readonly TrackedToken[], verified: ReadonlyMap<string, HeldTokenUtxo>): void {
+    for (const c of candidates) {
+      const hit = verified.get(outpointKey(c.transactionId, c.index));
+      if (!hit || hit.covenantId !== c.tokenCovId || hit.program !== c.program) continue;
+      this.add(me, { transactionId: c.transactionId, index: c.index, tokenCovId: c.tokenCovId, program: c.program, state: c.state, carrier: c.carrier });
+    }
+  }
+
   private async allFromIndexer(me: Hex): Promise<TrackedToken[]> {
     if (!this.indexer) return [];
     let views: TokenUtxoView[] | null;

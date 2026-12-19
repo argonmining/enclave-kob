@@ -248,6 +248,19 @@ describe('TokenTracker with the indexer as first source', () => {
     expect((await t.tokenUtxosFor(MAKER_PK, TOKEN)).map((x) => x.state.amount)).toEqual(['50']);
   });
 
+  it('offers a kascov cell the indexer does not list, and only after the node confirms it', async () => {
+    const w = world();
+    const live = liveToken(w, 0x61, 77n);
+    const ghost = tokenUtxo(0x62, 88n);
+    const holdings = {
+      forToken: async () => [live, ghost].map((u) => ({ transactionId: u.transactionId, index: u.index, tokenCovId: TOKEN_COV_ID, program: TOKEN_PROGRAM, state: u.state, carrier: CARRIER })),
+      forOwner: async () => [],
+    };
+    const t = new TokenTracker({ kob, node: w.node, sdk, network: NET, storage: w.storage, indexer: { tokenUtxos: async () => [] }, holdings });
+    expect((await t.tokenUtxosFor(MAKER_PK, TOKEN)).map((x) => x.state.amount)).toEqual(['77']);
+    expect(t.list(MAKER_PK).map((x) => x.state.amount)).toEqual(['77']);
+  });
+
   it('degrades to the local tracker when the indexer is unsupported (null) or failing', async () => {
     for (const impl of [async () => null, async () => { throw new Error('indexer down'); }]) {
       const w = world({ indexer: { tokenUtxos: impl as never } });
@@ -388,6 +401,19 @@ describe('TokenTracker.heldTokens (balances: every token the key holds)', () => 
     w.tracker.add(MAKER_PK, { transactionId: 'a2'.repeat(32), index: 0, tokenCovId: KRON_COV, program: 'KCC20Ref_8x8', state: b, carrier: CARRIER });
     expect(rows(await w.tracker.heldTokens(MAKER_PK))).toEqual([[OTHER_COV, 'KCC20Ref_8x8', '25']]);
     expect(w.tracker.list(MAKER_PK)).toHaveLength(2);
+  });
+
+  it('adds a token the indexer never listed when kascov names the cell and the node confirms it', async () => {
+    const w = world({ indexer: { tokenUtxos: async () => [] } });
+    const state = tokenState(64n);
+    put(w, 'KCC20Ref_8x8', OTHER_COV, state, 'b1'.repeat(32));
+    const holdings = {
+      forToken: async () => [],
+      forOwner: async () => [{ transactionId: 'b1'.repeat(32), index: 0, tokenCovId: OTHER_COV, program: 'KCC20Ref_8x8' as const, state, carrier: CARRIER }],
+    };
+    const t = new TokenTracker({ kob, node: w.node, sdk, network: NET, storage: w.storage, indexer: { tokenUtxos: async () => [] }, holdings });
+    expect(rows(await t.heldTokens(MAKER_PK))).toEqual([[OTHER_COV, 'KCC20Ref_8x8', '64']]);
+    expect(t.list(MAKER_PK)).toHaveLength(1);
   });
 });
 

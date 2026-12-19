@@ -11,6 +11,7 @@ import { loadKaspaSdk, spkStringToAddress, type KaspaSdk } from '../data/kaspa-s
 import { ENTER_CHECK_FAILOVER_MS, StandaloneController, modeIndexer, standaloneUnavailable } from '../data/standalone';
 import type { NodeApi } from '../data/node';
 import { createNode, publicNodePicker } from '../data/node-factory';
+import { createKascovHoldings } from '../data/kascov-holdings';
 import { TokenTracker } from '../data/token-tracker';
 import { createUtxoService, type UtxoService } from '../data/utxos';
 import { parseRegistry, type TokenRegistry } from '../kob/registry';
@@ -213,7 +214,7 @@ export async function createServices(config: AppConfig, o: CreateServicesOverrid
     quiet();
     sa.subscribe(quiet);
   }
-  const tracker = new TokenTracker({ kob, node, sdk, network: config.network, indexer });
+  const tracker = new TokenTracker({ kob, node, sdk, network: config.network, indexer, holdings: createKascovHoldings({ network: config.network, base: config.tokenNamesUrl }) });
   return {
     config, kob, sdk, node, indexer, feed, registry, registryError: error,
     get verifiers() {
