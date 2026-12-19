@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { CSP_META, SIGNER_CSP_HEADER, SIGNER_CSP_META } from './csp.mjs';
 import { applyHead } from './head-meta.mjs';
-import { parseMirror } from './src/app/mirror';
+import { parseMirror, parsePrivateKeySigning } from './src/app/mirror';
 
 const isSignerPage = (path: string) => /(^|\/)signer\.html$/.test(path);
 
@@ -87,11 +87,14 @@ const registryTickers = registryRows.map((r) => ({ covenantId: r.covenantId, tic
 // The hosting mirror (src/app/mirror.ts): KOB_MIRROR=github-pages builds the GitHub Pages fallback (script frame guard, no private-key signing).
 // Unset for every other build. An unknown value fails the build.
 const mirror = parseMirror(process.env.KOB_MIRROR);
+// KOB_PRIVATE_KEY_SIGNING=0 turns the private-key signer off on a host that can send headers.
+// Unset leaves it on. The github-pages mirror turns it off either way. An unknown value fails the build.
+const privateKeySigning = parsePrivateKeySigning(process.env.KOB_PRIVATE_KEY_SIGNING);
 
 // Static, client-side build: `vite build` -> dist/ (serve from any static host; relative asset URLs).
 export default defineConfig({
   base: './',
-  define: { __KOB_REGISTRY_TABLE_HASH__: JSON.stringify(registryTableHash), __KOB_REGISTRY_TICKERS__: JSON.stringify(registryTickers), __KOB_MIRROR__: JSON.stringify(mirror) },
+  define: { __KOB_REGISTRY_TABLE_HASH__: JSON.stringify(registryTableHash), __KOB_REGISTRY_TICKERS__: JSON.stringify(registryTickers), __KOB_MIRROR__: JSON.stringify(mirror), __KOB_PRIVATE_KEY_SIGNING__: JSON.stringify(privateKeySigning) },
   plugins: [preact(), kobHead(), kobCsp(), kobStableMapRefs(), kobSignerHeaders()],
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   // keepNames: the official kaspa-wasm SDK identifies its JS classes (Transaction, TransactionOutput, Hash ...) by their `name` when it converts

@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { frameGuardOn, isFramed, MIRROR, parseMirror, privateKeySigningAllowed, showFrameGuard } from './mirror';
+import { frameGuardOn, isFramed, MIRROR, parseMirror, parsePrivateKeySigning, privateKeySigningAllowed, PRIVATE_KEY_SIGNING, showFrameGuard } from './mirror';
 
 const src = (rel: string) => readFileSync(fileURLToPath(new URL(`../${rel}`, import.meta.url)), 'utf8');
 
@@ -28,6 +28,7 @@ describe('KOB_MIRROR build flag', () => {
 
   it('the bundle under test is the main build (vitest defines __KOB_MIRROR__ as ""), and the defaults follow it', () => {
     expect(MIRROR).toBe('');
+    expect(PRIVATE_KEY_SIGNING).toBe(true);
     expect(privateKeySigningAllowed()).toBe(true);
     expect(frameGuardOn()).toBe(false);
   });
@@ -36,6 +37,37 @@ describe('KOB_MIRROR build flag', () => {
     const cfg = src('../vite.config.ts');
     expect(cfg).toContain('parseMirror(process.env.KOB_MIRROR)');
     expect(cfg).toContain('__KOB_MIRROR__: JSON.stringify(mirror)');
+  });
+});
+
+describe('KOB_PRIVATE_KEY_SIGNING build flag', () => {
+  it('unset or empty leaves signing on; 0, off and false turn it off; a typo fails the build', () => {
+    expect(parsePrivateKeySigning(undefined)).toBe(true);
+    expect(parsePrivateKeySigning('')).toBe(true);
+    expect(parsePrivateKeySigning('  ')).toBe(true);
+    expect(parsePrivateKeySigning('1')).toBe(true);
+    expect(parsePrivateKeySigning('on')).toBe(true);
+    expect(parsePrivateKeySigning('TRUE')).toBe(true);
+    expect(parsePrivateKeySigning('0')).toBe(false);
+    expect(parsePrivateKeySigning('off')).toBe(false);
+    expect(parsePrivateKeySigning(' false\n')).toBe(false);
+    for (const bad of ['yes', 'no', '2', 'github-pages']) expect(() => parsePrivateKeySigning(bad)).toThrow(/KOB_PRIVATE_KEY_SIGNING/);
+  });
+
+  it('the flag turns signing off on the main build and does not turn the frame guard on', () => {
+    expect(privateKeySigningAllowed('', false)).toBe(false);
+    expect(privateKeySigningAllowed('', true)).toBe(true);
+    expect(frameGuardOn('')).toBe(false);
+  });
+
+  it('github-pages stays off even if the signing flag is on', () => {
+    expect(privateKeySigningAllowed('github-pages', true)).toBe(false);
+  });
+
+  it('vite.config.ts parses KOB_PRIVATE_KEY_SIGNING and defines __KOB_PRIVATE_KEY_SIGNING__ from it', () => {
+    const cfg = src('../vite.config.ts');
+    expect(cfg).toContain('parsePrivateKeySigning(process.env.KOB_PRIVATE_KEY_SIGNING)');
+    expect(cfg).toContain('__KOB_PRIVATE_KEY_SIGNING__: JSON.stringify(privateKeySigning)');
   });
 
   it('every entry to the private key is gated: the Connect button, Settings, the issue gate, the session itself and the signer page', () => {

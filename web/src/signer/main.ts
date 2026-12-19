@@ -572,8 +572,8 @@ function requestView(core: SignerCore, req: PendingRequest): void {
 // --- Boot ---
 
 async function boot(): Promise<void> {
-  // A mirror host that cannot send this page's header policy (app/mirror.ts) gets no key entry,
-  // framed or not. It shows only the reason and a link to the app, outside any frame.
+  // A build with private-key signing off (github-pages, or KOB_PRIVATE_KEY_SIGNING=0) gets no key
+  // entry, framed or not. It shows only the reason and a link to the app, outside any frame.
   if (!privateKeySigningAllowed()) {
     showFrameGuard(document, root, new URL('./', location.href).href, { title: t('signer.mirrorOffTitle'), body: t('signer.mirrorOff'), link: t('signer.mirrorOpenApp') });
     return;

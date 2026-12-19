@@ -338,8 +338,8 @@ function CreatorLockSettings() {
 function PrivateKeySettings() {
   const w = useWallet();
   const supported = visibilityCheckSupported();
-  // On the GitHub Pages mirror (app/mirror.ts) there is no private key option, and one line in its
-  // place says why.
+  // On the GitHub Pages mirror, or with KOB_PRIVATE_KEY_SIGNING=0, there is no private key option,
+  // and one line in its place says why.
   if (!privateKeySigningAllowed()) {
     return (
       <Section title={t('settings.key.title')} data-testid="settings-private-key-section">

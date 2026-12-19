@@ -193,7 +193,7 @@ export function WalletProvider(props: { services: Services; children: ComponentC
   );
 
   const openPrivateKey = useCallback(() => {
-    if (!privateKeySigningAllowed()) return; // the GitHub Pages mirror: never offered (app/mirror.ts)
+    if (!privateKeySigningAllowed()) return; // github-pages mirror or KOB_PRIVATE_KEY_SIGNING=0
     setError(null);
     setSignerMode('connect');
   }, []);

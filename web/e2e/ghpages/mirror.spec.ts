@@ -85,12 +85,12 @@ test('no private-key option: Connect without an extension says why in one line, 
   await expect(connect).toBeVisible();
   await expect(connect).toHaveAttribute('data-state', 'unavailable');
   await connect.click();
-  await expect(appPage.getByTestId('wallet-key-mirror')).toHaveText(/Private-key signing is off on this mirror/);
+  await expect(appPage.getByTestId('wallet-key-mirror')).toHaveText(/Private-key signing is off on this site/);
   await expect(appPage.getByTestId('signer-overlay')).toHaveCount(0);
   await expect(appPage.locator('iframe')).toHaveCount(0);
   await appPage.keyboard.press('Escape');
   await appPage.goto(`${BASE}#/settings`);
-  await expect(appPage.getByTestId('settings-private-key-mirror')).toHaveText(/Private-key signing is off on this mirror/);
+  await expect(appPage.getByTestId('settings-private-key-mirror')).toHaveText(/Private-key signing is off on this site/);
   await expect(appPage.getByTestId('settings-private-key')).toHaveCount(0);
   await appPage.goto(`${BASE}#/create`);
   await expect(appPage.getByTestId('issue-connect-mirror')).toBeVisible();

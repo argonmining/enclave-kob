@@ -10,6 +10,10 @@
 //   - A script frame guard shows a short notice and a link instead of the page when framed.
 //   - Private-key signing is not offered, because the signer page relies on header policy this
 //     host cannot send. Wallet extensions only, and signer.html never starts its key entry.
+//
+// `KOB_PRIVATE_KEY_SIGNING` is a separate build flag. `0`, `off` or `false` turns the private-key
+// signer off on a host that can send headers. Unset, `1`, `on` or `true` leaves it on. The
+// github-pages mirror always turns it off.
 
 /** The hosting mirror a build is made for: the main build ('') or the GitHub Pages mirror. */
 export type Mirror = '' | 'github-pages';
@@ -30,8 +34,24 @@ export function parseMirror(raw: string | undefined): Mirror {
 /** The mirror this bundle was built for. */
 export const MIRROR: Mirror = typeof __KOB_MIRROR__ === 'string' && __KOB_MIRROR__ === 'github-pages' ? 'github-pages' : '';
 
-/** Whether the private-key signer may be offered. Only the main build's host sends its headers. */
-export const privateKeySigningAllowed = (mirror: Mirror = MIRROR): boolean => mirror === '';
+/** Whether this build was asked to offer the private-key signer. github-pages still forces it off. */
+export const PRIVATE_KEY_SIGNING: boolean =
+  typeof __KOB_PRIVATE_KEY_SIGNING__ === 'boolean' ? __KOB_PRIVATE_KEY_SIGNING__ : true;
+
+/**
+ * The KOB_PRIVATE_KEY_SIGNING value of a build. Unset or empty leaves signing on. A typo fails
+ * the build.
+ */
+export function parsePrivateKeySigning(raw: string | undefined): boolean {
+  const v = (raw ?? '').trim().toLowerCase();
+  if (v === '' || v === '1' || v === 'on' || v === 'true') return true;
+  if (v === '0' || v === 'off' || v === 'false') return false;
+  throw new Error(`KOB_PRIVATE_KEY_SIGNING must be 1, on, true, 0, off or false, got "${raw}"`);
+}
+
+/** Whether the private-key signer may be offered. The github-pages mirror never offers it. */
+export const privateKeySigningAllowed = (mirror: Mirror = MIRROR, signing: boolean = PRIVATE_KEY_SIGNING): boolean =>
+  mirror === '' && signing;
 
 /** Whether the page guards against being framed by script, for hosts without frame-ancestors. */
 export const frameGuardOn = (mirror: Mirror = MIRROR): boolean => mirror !== '';

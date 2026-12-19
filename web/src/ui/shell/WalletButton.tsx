@@ -161,8 +161,8 @@ export function ConnectBar(props: { gate?: boolean; ticket?: boolean } = {}) {
   const w = useWallet();
   const narrow = useNarrow();
   const [dialog, setDialog] = useState<'wallets' | 'key' | null>(null);
-  // The GitHub Pages mirror offers no private key (app/mirror.ts). Connect without an extension
-  // says why, as where the browser cannot run the signer.
+  // The GitHub Pages mirror and KOB_PRIVATE_KEY_SIGNING=0 offer no private key (app/mirror.ts).
+  // Connect without an extension says why, as where the browser cannot run the signer.
   const keyAllowed = privateKeySigningAllowed();
   const supported = keyAllowed && visibilityCheckSupported();
   const phone = isPhoneBrowser();
