@@ -22,6 +22,7 @@ describe('the shared footer', () => {
   it('the landing page has the full row: App, GitHub, Run an executor, then the Public API only when an indexer is configured, then the Disclaimer', () => {
     const keys = (url: string | null) => footerLinks('landing', url).map((l) => l.key);
     expect(keys(null)).toEqual(['landing.footer.app', 'landing.github', 'landing.footer.executor', 'landing.footer.disclaimer']);
+    expect(footerLinks('landing', null).find((l) => l.key === 'landing.footer.executor')).toMatchObject({ href: 'https://kob-executor.enclavefi.app' });
     expect(keys('not a url')).not.toContain('landing.footer.api');
     const api = footerLinks('landing', 'https://idx.example/').find((l) => l.key === 'landing.footer.api');
     expect(api).toMatchObject({ href: 'https://idx.example/v1/health', testid: 'landing-api' });

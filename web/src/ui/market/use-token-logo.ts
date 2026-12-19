@@ -6,9 +6,10 @@
 //    by votes" note, and the viewer may show it once. There is no request until then.
 // 2. kascov.io's saved copy, when its bytes hash to what the creator committed to ('checked').
 // 3. Only if the viewer allows creator sites (Settings): the picture address of the token's
-//    KCC-23 declaration (`image`, or `logo`), then the one kascov.io lists for it. When the
-//    declaration carries an `image_hash`, the SHA-256 of the file, the bytes are compared with it
-//    first.
+//    KCC-23 declaration (`image`, or `logo`), then the one kascov.io lists for it. When a hash is
+//    known, the declaration's `image_hash` or else the hash kascov.io recorded, the bytes are
+//    compared with it first. That second hash matters when kascov's saved copy was re-encoded and
+//    no longer matches, which is the usual case for an SVG logo.
 //    - `ipfs://` is fetched as bytes through the gateway. Equal gives 'verified' and a different
 //      file gives 'mismatch'. With no hash it gives 'ipfs' only when the bytes match the CID;
 //      otherwise the next address is tried, since unchecked bytes are not shown.
@@ -134,9 +135,9 @@ export function useTokenLogo(row: LogoSubject, active: boolean, scope?: 'wallet'
   const hash = row.kascov?.imageHash ?? null;
   const decl = declaredToken(config.network, covenantId);
   const declared = decl?.image ?? null;
-  // The creator's commitment to the file is the declaration's `image_hash`. A token without one is
-  // shown unchecked.
-  const committed = asImageHash(decl?.imageHash);
+  // The creator's commitment to the file is the declaration's `image_hash`, else the hash kascov.io
+  // recorded from that same creation record. A token with neither is shown unchecked.
+  const committed = asImageHash(decl?.imageHash) ?? asImageHash(hash);
   const claimed = row.kascov?.imageUrl ?? null;
   const blocked = !iconsOn || hidden || votedOut;
 

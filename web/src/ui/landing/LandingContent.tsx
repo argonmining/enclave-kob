@@ -13,7 +13,7 @@ import { Brand, GitHubIcon, Logo, SiteHeader, SkipLink, ThemeToggle } from '../s
 import { NetworkChip } from '../shell/NetworkBadge';
 import { TIGHT_QUERY, useMedia } from '../shell/narrow';
 import type { NetworkName } from '../../config';
-import { APP_HASH, feedbackActions, landingNetworkText, REPO_URL, siteName } from './landing-model';
+import { APP_HASH, EXECUTOR_URL, feedbackActions, landingNetworkText, REPO_URL, siteName } from './landing-model';
 import { useHeroGo, useReveal } from './use-reveal';
 import './landing.css';
 
@@ -254,7 +254,7 @@ export function LandingContent(props: { network: string; footer: ComponentChildr
                   {t('landing.how.s2.body')}
                 </Step>
                 <Step n="03" title={t('landing.how.s3.title')}>
-                  {t('landing.how.s3.body')} <a href={REPO_URL}>{t('landing.how.s3.link')}</a>
+                  {t('landing.how.s3.body')} <a href={EXECUTOR_URL}>{t('landing.how.s3.link')}</a>
                 </Step>
                 <Step n="04" title={t('landing.how.s4.title')}>
                   {t('landing.how.s4.body')}

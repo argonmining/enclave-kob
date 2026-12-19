@@ -10,8 +10,8 @@ import { t } from '../../i18n';
 
 /** The project's source repository, used by the GitHub links of the landing page. */
 export const REPO_URL = 'https://github.com/RossKU/kob';
-/** Where "Run an executor" leads, in the footer and the Support page. */
-export const EXECUTOR_URL = REPO_URL;
+/** Where "Run an executor" leads, in the footer and the landing page. */
+export const EXECUTOR_URL = 'https://kob-executor.enclavefi.app';
 /** The project's README on GitHub, which also publishes the donation address. */
 export const README_URL = `${REPO_URL}#readme`;
 /** The trust us row's private security report, GitHub's private vulnerability reporting form. */

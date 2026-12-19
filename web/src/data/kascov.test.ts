@@ -118,6 +118,15 @@ describe('parseKascovToken', () => {
     expect(parseKascovToken(entry({ standard: { view_template_hash: 'abc' } }))!.templateHash).toBeNull();
   });
 
+  it('uses the listed image only when the creator claimed none, and never treats it as a hash', () => {
+    expect(parseKascovToken(entry({ claimed_image: undefined, listed_image: 'https://kron.technology/icon-512.png' }))!.imageUrl).toBe('https://kron.technology/icon-512.png');
+    expect(parseKascovToken(entry({ claimed_image: undefined, listed_image: 'https://kron.technology/icon-512.png' }))!.imageHash).toBe(sha(PNG));
+    expect(parseKascovToken(entry({ listed_image: 'https://listed.example/a.png' }))!.imageUrl).toBe('https://storage.googleapis.com/bucket/a.png');
+    expect(parseKascovToken(entry({ claimed_image: undefined, claimed_image_hash: undefined, listed_image: 'https://kron.technology/icon-512.png' }))).toMatchObject({ imageUrl: 'https://kron.technology/icon-512.png', imageHash: null });
+    expect(parseKascovToken(entry({ claimed_image: undefined, listed_image: '   ' }))!.imageUrl).toBeNull();
+    expect(parseKascovToken(entry({ claimed_image: undefined, listed_image: 7 }))!.imageUrl).toBeNull();
+  });
+
   it('reads the supply (display only): the exact string, else a safe integer; none when absent, malformed, or the token can still be issued', () => {
     const supply = (over: Record<string, unknown>) => parseKascovToken(entry(over))!.supply;
     expect(supply({ supply_str: '100000000000000000', supply: 100000000000000000 })).toBe(100_000_000_000_000_000n);

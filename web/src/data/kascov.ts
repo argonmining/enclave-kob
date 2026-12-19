@@ -10,7 +10,8 @@
 // - Only a display ticker, a display name, an image, and the declared decimals and program hash
 //   to flag a disagreement. These are the token creator's own claims, recorded in its genesis. They
 //   have the status of a KCC-23 declaration, "declared by its creator", and nobody has checked
-//   them.
+//   them. When kascov has no claimed image, the address it lists for the token is used the same
+//   way: shown unchecked, and never treated as a committed hash.
 // - Never a fact. Supply, powers, the decimals a market trades with, prices and orders come from
 //   the chain and the KOB indexer. Where kascov's ticker or decimals disagree with what KOB
 //   derives, KOB wins and the list says so (ui/market/kascov-merge.ts).
@@ -40,7 +41,8 @@
 //   `Access-Control-Allow-Origin`. The browser may display such an image in an <img> but cannot
 //   read its bytes, so it cannot hash them. This checked path therefore never asks them. The app
 //   may show such an image unchecked, and labelled so, when this path gave nothing and the viewer
-//   allows it (data/logos.ts, Settings "creator sites").
+//   allows it (data/logos.ts, Settings "creator sites"). The same unchecked path uses
+//   `listed_image` when kascov has no `claimed_image`, which is the usual case for KRON tokens.
 // - kascov.io keeps a copy of each hash-committed image
 //   (`https://kascov.io/img/{network}/{covenant_id}`, CORS `*`, immutable). Those bytes are
 //   fetched, and only those, so a viewer's IP goes to kascov.io and never to the creator's host.
@@ -116,12 +118,12 @@ export interface KascovToken {
   /** SHA-256 of the image's raw bytes, as the creator committed it (`claimed_image_hash`). */
   imageHash: string | null;
   /**
-   * The address of the image as the creator claimed it (`claimed_image`), kept with or without a
-   * hash. It is not validated here. data/logo-url.ts `parseLogoRef` decides whether the app may
-   * load it at all: https or ipfs, no IP literal, and an SVG address only for checked bytes. The
-   * checked path never fetches from it, because it checks the hash against kascov's saved copy
-   * only. It is the address shown unchecked when kascov holds no copy
-   * (ui/market/use-token-logo.ts).
+   * The address of the image: the creator's claim (`claimed_image`) when kascov has one, otherwise
+   * the address kascov lists for the token (`listed_image`). Kept with or without a hash. It is
+   * not validated here. data/logo-url.ts `parseLogoRef` decides whether the app may load it at
+   * all: https or ipfs, no IP literal, and an SVG address only for checked bytes. The checked path
+   * never fetches from it, because it checks the hash against kascov's saved copy only. It is the
+   * address shown unchecked when kascov holds no copy (ui/market/use-token-logo.ts).
    */
   imageUrl: string | null;
   /**
@@ -226,6 +228,11 @@ export function spotOf(market: unknown): KascovSpot | null {
   return num !== null && den !== null ? { num, den } : null;
 }
 
+/** A kascov image address, or null when the field is missing, empty, not a string, or too long. */
+function imageAddress(v: unknown): string | null {
+  return typeof v === 'string' && v.trim().length > 0 && v.length <= 2048 ? v.trim() : null;
+}
+
 /** Parses one entry of `tokens`. Null when it has no usable covenant id. */
 export function parseKascovToken(raw: unknown): KascovToken | null {
   const o = asObject(raw);
@@ -241,7 +248,8 @@ export function parseKascovToken(raw: unknown): KascovToken | null {
     decimals: typeof dec === 'number' && Number.isInteger(dec) && dec >= 0 && dec <= 18 ? dec : null,
     templateHash: hex64(asObject(o.standard)?.view_template_hash),
     imageHash,
-    imageUrl: typeof o.claimed_image === 'string' && o.claimed_image.trim().length > 0 && o.claimed_image.length <= 2048 ? o.claimed_image.trim() : null,
+    // The creator's claim first. KRON tokens often have only kascov's listed address, and no hash.
+    imageUrl: imageAddress(o.claimed_image) ?? imageAddress(o.listed_image),
     verified: o.status === 'verified',
     supply: supplyOf(o),
     priced: spot !== null,
