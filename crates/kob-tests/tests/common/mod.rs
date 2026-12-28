@@ -124,8 +124,133 @@ pub fn state_layout(artifact: &SilAbiArtifact) -> CompiledStateLayout {
     CompiledStateLayout { start: span.offset, len: span.len }
 }
 
+/// A script of the length of `artifact`'s that holds the same state span at the same place under another template: the
+/// code after the span is "PUSHDATA2 filler, drop, drop every state field, true".
+pub fn look_alike(artifact: &SilAbiArtifact) -> Vec<u8> {
+    let real = bytecode(artifact);
+    let CompiledStateLayout { start, len } = state_layout(artifact);
+    let end = start + len;
+    let mut fields = 0;
+    let mut at = start;
+    while at < end {
+        assert!(real[at] <= 75, "a state field is a plain push");
+        at += 1 + real[at] as usize;
+        fields += 1;
+    }
+    let filler = real.len() - end - 5 - fields;
+    let mut s = real[..end].to_vec();
+    s.extend([0x4d, (filler & 0xff) as u8, (filler >> 8) as u8]);
+    s.resize(s.len() + filler, 0);
+    s.resize(s.len() + 1 + fields, 0x75);
+    s.push(0x51);
+    assert_eq!(s.len(), real.len());
+    s
+}
+
 pub fn entry_by_name<'a>(artifact: &'a SilAbiArtifact, name: &str) -> Option<&'a SilEntryArtifact> {
     single_contract(artifact).entry(name)
+}
+
+/// The arguments of a call, with 0 for the ones the entry gained after the call was written: a bid fill's `form` and
+/// `refundOut`.
+pub fn pad_args(artifact: &SilAbiArtifact, entry: &str, args: &[ArtifactValue]) -> Vec<ArtifactValue> {
+    let want = entry_by_name(artifact, entry).map(|e| e.params.len()).unwrap_or(0);
+    let mut v = args.to_vec();
+    v.resize(want.max(v.len()), ArtifactValue::Int(0));
+    v
+}
+
+/// Inserts output `$o` at `$at` and moves the refund index of every bid fill that names an output from there on, so an
+/// attack that adds an output is refused for what it adds, not for a refund out of place. The suite has its own `Role` and
+/// `Arg`.
+#[macro_export]
+macro_rules! insert_output {
+    ($s:expr, $at:expr, $o:expr) => {{
+        let at: usize = $at;
+        $s.outputs.insert(at, $o);
+        for i in $s.inputs.iter_mut() {
+            let Role::Call { art, entry, args, .. } = &mut i.role else { continue };
+            let Some(e) = common::entry_by_name(art, entry) else { continue };
+            if args.len() != e.params.len() || e.params.last().is_none_or(|p| p.name != "refundOut") {
+                continue;
+            }
+            match args.last_mut() {
+                Some(Arg::V(ArtifactValue::Int(r))) if *r >= at as i64 => *r += 1,
+                _ => {}
+            }
+        }
+    }};
+}
+
+/// The layouts a filler may and may not give the refund of a terminal bid fill, by the output its last argument names.
+///
+/// `$one` is a fill of one bid (input 0): [delivery, seller's KAS, refund]. `$two` fills two bids of one maker (inputs 0
+/// and 1): [delivery 0, delivery 1, seller's KAS, refund 1, refund 0]. `$ok` and `$bad` run a scenario; `$bad` takes the
+/// input that must refuse it. The suite has its own `Scn`, `out`, `with_name` and `set_refund_out`.
+#[macro_export]
+macro_rules! refund_out_cases {
+    ($id:literal, $one:expr, $two:expr, $ok:expr, $bad:expr) => {{
+        let (one, two, ok, bad) = ($one, $two, $ok, $bad);
+        let other = || out(100_000_000, p2pk_spk(&[0x5b; 32]), None);
+
+        // ---- the filler puts a refund where it likes
+        // the last two outputs are another program's, as in a transaction that also fills another venue
+        let mut s = with_name(one(), concat!($id, "50+ the refund behind the delivery, other programs' outputs last"));
+        let r = s.outputs.pop().unwrap();
+        s.outputs.insert(1, r);
+        s.outputs.extend([other(), other()]);
+        set_refund_out(&mut s, 0, 1);
+        ok(s);
+        let mut s = with_name(two(), concat!($id, "51+ two bids of one maker: refunds in input order, other programs' outputs last"));
+        s.outputs.swap(3, 4);
+        s.outputs.extend([other(), other()]);
+        set_refund_out(&mut s, 0, 3);
+        set_refund_out(&mut s, 1, 4);
+        ok(s);
+        let mut s = with_name(one(), concat!($id, "52+ a refund of 256 sompi more than the bid owes"));
+        s.outputs[2].value += 256;
+        ok(s);
+
+        // ---- one output for two bids: its value has one tag
+        for (tag, refuses) in [(0u64, 1usize), (1, 0)] {
+            let mut s = two();
+            let sum = s.outputs[3].value + s.outputs[4].value;
+            s.outputs.truncate(4);
+            s.outputs[3].value = sum / 256 * 256 + 256 + tag;
+            set_refund_out(&mut s, 0, 3);
+            set_refund_out(&mut s, 1, 3);
+            bad(
+                with_name(s, &format!(concat!($id, "60 two bids of one maker name one output that holds the sum (tag {})"), tag)),
+                refuses,
+            );
+        }
+        let mut s = with_name(two(), concat!($id, "61 the second bid names the first one's refund, its own goes to the filler"));
+        s.outputs[3].script_public_key = p2pk_spk(&[0x5b; 32]);
+        set_refund_out(&mut s, 1, 4);
+        bad(s, 1);
+
+        // ---- the value
+        let mut s = with_name(one(), concat!($id, "62 a refund with another input's tag"));
+        s.outputs[2].value += 1;
+        bad(s, 0);
+        let mut s = with_name(one(), concat!($id, "63 a refund with the right tag, 256 sompi short"));
+        s.outputs[2].value -= 256;
+        bad(s, 0);
+
+        // ---- the index
+        for (at, what) in [
+            (-1i64, "a negative index"),
+            (3, "the index past the last output"),
+            (1 << 40, "an index far past the outputs"),
+            (i64::MAX, "the largest index"),
+            (0, "the bid's own delivery"),
+            (1, "the seller's KAS"),
+        ] {
+            let mut s = with_name(one(), &format!(concat!($id, "64 the refund argument is {}"), what));
+            set_refund_out(&mut s, 0, at);
+            bad(s, 0);
+        }
+    }};
 }
 
 pub fn template_hash(artifact: &SilAbiArtifact) -> [u8; 32] {

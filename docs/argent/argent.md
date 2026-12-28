@@ -21,10 +21,10 @@ artifact id you reviewed; do not pin a file name or a branch.
 
 | App | Artifact id (`id` field of `artifact.json`) |
 |---|---|
-| `KOBOrders` | `b0b4cbd99cf3655105ca42f5c5b9df0f9016a876a997edb2b86376fdd5dac2b2` |
-| `KOBOrdersKron` | `aba8a1e44008b56abadc10df1df2d7611d2192460c01975997c20c4b6721dfda` |
+| `KOBOrders` | `f22992135b17b9ab8f5752483662fd7e151f2c425691e0a8c03f2c65a1e86190` |
+| `KOBOrdersKron` | `b226cf1b677b1364a14358f6b1e7c348e3c18e458d15cf7a1ecb587e6e31303b` |
 | `KOBToken` | `364f6518d3ae5a31d0fcf768c9a1cc5d6e187cb2d03787dee8d8e9088ffec39f` |
-| `KobRouter` | `b9f847c6197d1490deed369940aae0295823c250282a2c4872c1eda10f633e97` |
+| `KobRouter` | `793ee4212292f1cbcc023664ccce71c4a85dba73acac8c2186185b7f3bbd7465` |
 
 Actor-type handles (the template hash of the hand-written program: blake3 over prefix and suffix
 around the state span, the same value silverc reports as `template_hash`):
@@ -32,16 +32,16 @@ around the state span, the same value silverc reports as `template_hash`):
 | Actor | Handle | State span | Program |
 |---|---|---|---|
 | `KOBOrders::KobAsk` | `946d04e22377679cabf8995497edd3bf540bf817c37d08ca59e33413a3774a93` | 1+276 | 1,744 B |
-| `KOBOrders::KobBid` | `3dbfad203bd5eedf9cfb5296b2d85b13de11a7c38e54343eba9174755f284307` | 1+321 | 2,759 B |
-| `KOBOrders::KobCondAsk` | `339b25df04c125e5ababbce4c3ecb40c6bc85bd8d98351b5cf5f6420421fad9a` | 1+363 | 4,593 B |
-| `KOBOrders::KobCondBid` | `3e9b2b7d1b4cd30b606d953329f94c6fe46d7b523ffc56899357672db761d8ea` | 1+417 | 5,544 B |
-| `KOBOrders::KobIfdAsk` | `94b46d64bfe7a8ac17d393886009b0eeb4ebd2f96a95f000b9d68b706ddfd364` | 1+621 | 5,800 B |
-| `KOBOrders::KobIfdBid` | `37bca72abe3da3544f758e7d950088a0f1b1ccb1d8ffe2586f1c9e70f139502a` | 1+585 | 4,380 B |
+| `KOBOrders::KobBid` | `c0360c75e6a83f3733e3e04468e00670d6f98d17cb44b51d883560898c0e1f50` | 1+321 | 2,775 B |
+| `KOBOrders::KobCondAsk` | `34dcf98ba396748e585b080a382a6242163263e017172d8d624423af3b4a7c54` | 1+363 | 4,593 B |
+| `KOBOrders::KobCondBid` | `6b93b7ef4df62fed9937437e6f85c1fffce148cd3594cae7f1bfd77508b7a184` | 1+417 | 5,560 B |
+| `KOBOrders::KobIfdAsk` | `e32d28f611cc2282a663f122c6c697358f3f2ae866b9c827af514599097fe22d` | 1+621 | 5,800 B |
+| `KOBOrders::KobIfdBid` | `a1de34f2824f1847df2b339adc78601b7db434433ad2b4ad13dde21748f606f1` | 1+585 | 4,380 B |
 | `KOBOrders::KobPair` | `f470d093487d9ca82c4f67e11405630645b319e5f66afbb24777c0bfd1653e80` | 1+483 | 3,781 B |
-| `KOBOrders::KobCondPair` | `39aa882e2c4a8247004e31bd85fa7a2275b016d4ed40f983e34f816cf814ea9f` | 1+579 | 9,955 B |
-| `KOBOrders::KobIfdPair` | `80e96c3bf2b4cfe56fbd8782a7b3145b0b96c61fe5eac18254397082cb7b9d3a` | 1+936 | 11,450 B |
+| `KOBOrders::KobCondPair` | `6a12a78725c177e71a9c9bb262b15dc8abf35a85c210894b66137c7b3d5eb35f` | 1+579 | 9,955 B |
+| `KOBOrders::KobIfdPair` | `7ff95ef3b893378c78dde6acf11ecc939d54407eba8e04d63e73a12e2c4a04d3` | 1+936 | 11,450 B |
 | `KOBOrdersKron::KobAskKron` | `6494c47ff8a90fbda6c23489c36fad946bd2a114591a278b012b589a8f7f33d3` | 1+243 | 1,530 B |
-| `KOBOrdersKron::KobBidKron` | `451e39fd3b5419efc5411a0687a87433dafdcdcc1179f49c52c17998031a820b` | 1+252 | 1,533 B |
+| `KOBOrdersKron::KobBidKron` | `fec04bbd132eab7cb6bd2a7be459ad24936f5f75ce8f24b4698ce3fa41908f26` | 1+252 | 1,549 B |
 | `KOBToken::KCC20` (8 in / 8 out) | `666da060d02663939efdc534ea10cce219e5564af86f4cc8eeea2ca129f7c032` | 1+112 | 6,350 B |
 
 The test `tools/sil2argent/tests/published.rs` fails if the ids and handles above, or the router
@@ -91,7 +91,7 @@ Two ways to name a KOB order kind in `observes`. Both compile-checked examples l
 ### Closed ICC (recommended)
 
 ```
-import "./KOBOrders/artifact.json" id "b0b4cbd99cf3655105ca42f5c5b9df0f9016a876a997edb2b86376fdd5dac2b2";
+import "./KOBOrders/artifact.json" id "f22992135b17b9ab8f5752483662fd7e151f2c425691e0a8c03f2c65a1e86190";
 
 actor PriceGate owns PriceGateState {
     entry spend(cov_id ask_covid, int n, sig s)
@@ -410,8 +410,8 @@ everything it owes goes there.**
 Output j is checked by index; output j+1 is the last output of the token group the intent observes
 (`OpCovOutputIdx(token, count - 1) == j + 1`; `count` is fixed per entry). Output j+1 is also the
 positional slot of whatever input sits at j + 1 (an order pays or delivers at its own input index; a
-bid's end-of-fill refund sits at output M-1-i and a resting ask's change at any index, and the bid's own
-covenant check keeps its refund off output j), so **the intent must be the last input**
+bid's end-of-fill refund and a resting ask's change sit at any index, and the bid's own covenant check
+keeps its refund off output j), so **the intent must be the last input**
 (`tx.inputs.length == j + 1`, every fill entry; a token intent's expire and cancel put the lock at j + 1).
 Without that requirement two attacks work: a KobBid of the merchant or payer placed at j + 1,
 which the router does not observe, has its delivery satisfied by the router's own token output

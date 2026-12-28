@@ -807,7 +807,7 @@ fn push(data: &[u8]) -> Vec<u8> {
     push_redeem_script(data)
 }
 fn entry_ss(art: &SilAbiArtifact, entry: &str, args: &[ArtifactValue]) -> Vec<u8> {
-    let mut s = encode_entry_sig_script(art, entry, args).expect("encode entry");
+    let mut s = encode_entry_sig_script(art, entry, &common::pad_args(art, entry, args)).expect("encode entry");
     s.extend_from_slice(&push(&bytecode(art)));
     s
 }
@@ -988,9 +988,10 @@ fn run_bad(net: &Net, s: &Scn, expect: usize) {
 }
 
 /// Appends the refunds of terminal bid fills (KobBid / KobCondBid) as the LAST outputs: `refunds[i]` (value, maker) belongs to
-/// the bid at input i (the bids come first in input order), whose slot is output M - 1 - i, so the refund of input 0 is
-/// the last output. While a slot would be the positional output of an input that is another covenant's order (the
-/// refundTo aliasing guard), a spare zero-value P2PK output is put in front of the refunds, as the builder does.
+/// the bid at input i (the bids come first in input order). The refund of input 0 is the last output, and each fill names
+/// its own. A refund's value is what the bid owes, rounded up to the next one with its input index modulo 256. While a slot
+/// would be the positional output of an input that is another covenant's order (the refundTo aliasing guard), a spare
+/// zero-value P2PK output is put in front of the refunds, as the builder does.
 fn push_refunds(s: &mut Scn, refunds: &[(i64, [u8; 32])]) {
     if refunds.is_empty() {
         return;
@@ -1011,8 +1012,17 @@ fn push_refunds(s: &mut Scn, refunds: &[(i64, [u8; 32])]) {
     for _ in 0..spares {
         s.outputs.push(out(0, p2pk_spk(&refunds[0].1), None));
     }
-    for (v, maker) in refunds.iter().rev() {
-        s.outputs.push(out(*v, p2pk_spk(maker), None));
+    for (i, (v, maker)) in refunds.iter().enumerate().rev() {
+        set_refund_out(s, i, s.outputs.len() as i64);
+        s.outputs.push(out(kob_protocol::tx::refund_value(i, *v as u64) as i64, p2pk_spk(maker), None));
+    }
+}
+/// Names output `at` as the refund of the bid at input `bid`: the last argument of its fill.
+fn set_refund_out(s: &mut Scn, bid: usize, at: i64) {
+    if let Role::Call { art, entry, args, .. } = &mut s.inputs[bid].role {
+        let want = common::entry_by_name(art, entry).expect("a bid's fill").params.len();
+        args.resize_with(want, || iv(0));
+        args[want - 1] = iv(at);
     }
 }
 
@@ -1502,14 +1512,9 @@ fn refund_push_ev(art: &SilAbiArtifact, n: i64, value: i64, c: Hash, daa: u64) -
     Inp { entry: utxo(value, spk_of(art), c, daa), role: Role::Raw { ss, name: "ev.bid.refund8" }, seq: 0 }
 }
 /// A look-alike evidence order: a P2SH script of the real redeem script's length whose state span holds the
-/// real order's state (the push header of its data overwrites the first two state bytes, which no touch check
-/// reads) under another template ("PUSHDATA2 data, drop, drop, true"). Its sigscript starts with 0x08 || n.
-fn forged_ev(real: &[u8], n: i64, value: i64, c: Hash, daa: u64) -> Inp {
-    let data_len = real.len() - 6;
-    let mut redeem = vec![0x4d, (data_len & 0xff) as u8, (data_len >> 8) as u8];
-    redeem.extend_from_slice(&real[3..3 + data_len]);
-    redeem.extend([0x75, 0x75, 0x51]);
-    assert_eq!(redeem.len(), real.len());
+/// real order's state under another template. Its sigscript starts with 0x08 || n.
+fn forged_ev(art: &SilAbiArtifact, n: i64, value: i64, c: Hash, daa: u64) -> Inp {
+    let redeem = common::look_alike(art);
     let mut ss = vec![0x08];
     ss.extend(n.to_le_bytes());
     ss.extend(push(&redeem));
@@ -1606,7 +1611,7 @@ fn add_ev(f: &Fx, s: &mut Scn, e: &Ev) -> (i64, i64) {
                 call(&art, "settle", vec![nb(0), iv(tk), iv(0), iv(0)], "ev.ask.refund", CARRIER, e.cov, e.daa)
             }
             EvMode::Cancel => call(&art, "cancel", vec![Arg::SigPos(f.maker_c, 0x01)], "ev.ask.cancel", CARRIER, e.cov, e.daa),
-            EvMode::Forged => forged_ev(&bytecode(&art), n, CARRIER, e.cov, e.daa),
+            EvMode::Forged => forged_ev(&art, n, CARRIER, e.cov, e.daa),
             EvMode::NotP2sh => not_p2sh_ev(&bytecode(&art), n, CARRIER, e.cov, e.daa),
         };
         inp.seq = e.interval as u64;
@@ -1647,7 +1652,7 @@ fn add_ev(f: &Fx, s: &mut Scn, e: &Ev) -> (i64, i64) {
             EvMode::RefundPush => refund_push_ev(&art, n, v, e.cov, e.daa),
             EvMode::Cancel => call(&art, "cancel", vec![Arg::SigPos(f.maker_c, 0x01)], "ev.bid.cancel", v, e.cov, e.daa),
             EvMode::ZeroFill => call(&art, "fill", vec![nb(0), iv(ei as i64 + 1), iv(t_arg), iv(0)], "ev.bid.fill0", v, e.cov, e.daa),
-            EvMode::Forged => forged_ev(&bytecode(&art), n, v, e.cov, e.daa),
+            EvMode::Forged => forged_ev(&art, n, v, e.cov, e.daa),
             EvMode::NotP2sh => not_p2sh_ev(&bytecode(&art), n, v, e.cov, e.daa),
         };
         inp.seq = e.interval as u64;
@@ -3858,7 +3863,8 @@ fn v2_lifecycle_stray_custody() {
             name: name.into(),
             inputs,
             outputs: vec![
-                out(pay + 2 * CARRIER, p2pk_spk(&m), None),
+                // the tag of input 0, so that only the slot is wrong when `alias`
+                out(kob_protocol::tx::refund_value(0, (pay + 2 * CARRIER) as u64) as i64, p2pk_spk(&m), None),
                 out(CARRIER, tk.spk(got, &taker, SCHEME_P2PK), Some((1, TOKEN_COV))),
                 out(1000 * KAS - pay - 2 * CARRIER - NET_FEE + if with_custody { CARRIER } else { 0 }, p2pk_spk(&taker), None),
             ],
@@ -3934,7 +3940,8 @@ fn v2_lifecycle_stray_custody() {
             p2pk_in(&f.taker, 1000 * KAS),
         ],
         outputs: vec![
-            out(pay + 2 * CARRIER, p2pk_spk(&m), None),
+            // the tag of input 0, so that only the slot is wrong when `alias`
+            out(kob_protocol::tx::refund_value(0, (pay + 2 * CARRIER) as u64) as i64, p2pk_spk(&m), None),
             out(CARRIER, tk.spk(TOK, &taker, SCHEME_P2PK), Some((1, TOKEN_COV))),
             out(1000 * KAS - pay - 2 * CARRIER - NET_FEE, p2pk_spk(&taker), None),
         ],
@@ -4979,18 +4986,16 @@ fn v3_rounding() {
     s.outputs[0].value -= 1;
     s.outputs[2].value += 1;
     run_bad(n, &s, 0);
+    // an escrow that leaves 256 k + 1 sompi: one sompi less is the refund's previous value of that tag
     let ioc = BidP { tif: 1, ..bp.clone() };
-    run_ok(
-        n,
-        &with_name(s6_with(&f, &ioc, 4_321, 10 * TOK, ioc.price, 0), "V3B03b+ IOC bid: 4321 bought, the rest rides on the delivery"),
-    );
-    let mut s = with_name(
-        s6_with(&f, &ioc, 4_321, 10 * TOK, ioc.price, 0),
-        "V3B03b IOC bid (terminating): spend one sompi above the floor (the refund one sompi short)",
-    );
+    let v = ioc.funded(10 * TOK);
+    let v = v + (1 - (v - quote_at(4_321, ioc.price + ioc.tip, ioc.scale, false).expect("spend") - ioc.dc)).rem_euclid(256);
+    let last = || s6_value(&f, &ioc, 4_321, v, ioc.price, 0);
+    run_ok(n, &with_name(last(), "V3B03b+ IOC bid: 4321 bought, the rest returns to the maker"));
+    let mut s = with_name(last(), "V3B03b IOC bid (terminating): spend one sompi above the floor (the refund that of one sompi less)");
     let r = s.outputs.len() - 1;
-    s.outputs[r].value -= 1;
-    s.outputs[1].value += 1;
+    s.outputs[r].value -= 256;
+    s.outputs[1].value += 256;
     run_bad(n, &s, 0);
     let mut s = with_name(
         s6_with(&f, &bp, 4_321, 10 * TOK, bp.price, 0),
@@ -5587,8 +5592,7 @@ fn fake_holder(t: &Token, real: &[u8]) -> Vec<u8> {
 /// Appends an output of `v` sompi to `to` bound to covenant id c (authorising input `auth`), funded from the last output.
 /// A terminal bid fill with a refund keeps the refund as its LAST output: an output added by an attack goes in front of it.
 fn put_before_refund(s: &mut Scn, o: TransactionOutput) {
-    let at = s.outputs.len() - 1;
-    s.outputs.insert(at, o);
+    insert_output!(s, s.outputs.len() - 1, o);
 }
 /// bind_extra for a scenario whose last output is the maker's refund: the KAS comes from the taker's output in front of it,
 /// the extra output of covenant `c` goes in front of the refund.
@@ -5969,7 +5973,7 @@ fn v3_audit_bid() {
     let hb = BidP { scale: -SCALE, tif: 1, ..bp.clone() };
     let (v, r) = (25 * KAS, P245 + TIP);
     let all_in = quote_raw(4 * TOK, r, -SCALE, 0);
-    let s = Scn {
+    let mut s = Scn {
         name: "NAU-B04 hostile field: an IOC bid at scale -1000 (its delivery takes the escrow and 4 x the quote from the seller)"
             .into(),
         inputs: vec![
@@ -5990,11 +5994,11 @@ fn v3_audit_bid() {
         outputs: vec![
             out(DC, t.spk(4 * TOK, &mb, SCHEME_P2PK), Some((1, TOKEN_COV))),
             out(20 * KAS + CARRIER - NET_FEE, p2pk_spk(&taker), None),
-            out(v - all_in - DC, p2pk_spk(&mb), None),
         ],
         lock_time: NOW,
         payload: vec![],
     };
+    push_refunds(&mut s, &[(v - all_in - DC, mb)]);
     run_bad(n, &s, 0);
     run_bad(
         n,
@@ -7036,7 +7040,7 @@ fn br_legs(f: &Fx, same_maker: bool) -> Vec<BrLeg> {
     ]
 }
 /// Maker B's IOC bid (input 0, refund of 3 KAS) and maker B's own full-fill ask (input 2, custody token at 3): the ask pays
-/// at output 2 = M - 1 (the bid's refund slot) when `alias`; honestly a further output carries the refund at M - 1 = 3.
+/// at output 2, which the bid names as its refund when `alias`; honestly a further output, 3, carries the refund.
 fn br_alias(f: &Fx, alias: bool) -> Scn {
     let t = &f.net.t;
     let (b1, a1) = (cov(0xb1), cov(0xa1));
@@ -7051,7 +7055,8 @@ fn br_alias(f: &Fx, alias: bool) -> Scn {
     let mut outputs = vec![
         out(DC, t.spk(n_bid, &m, SCHEME_P2PK), Some((1, TOKEN_COV))),
         out(CARRIER, t.spk(n_ask, &buyer, SCHEME_P2PK), Some((1, TOKEN_COV))),
-        out(pay + 2 * CARRIER, p2pk_spk(&m), None),
+        // the tag of input 0, so that only the slot is wrong when `alias`
+        out(kob_protocol::tx::refund_value(0, (pay + 2 * CARRIER) as u64) as i64, p2pk_spk(&m), None),
     ];
     if !alias {
         outputs.push(out(3 * KAS, p2pk_spk(&m), None));
@@ -7059,7 +7064,15 @@ fn br_alias(f: &Fx, alias: bool) -> Scn {
     Scn {
         name: format!("BR alias: bid refund slot {} the ask payout", if alias { "is" } else { "is not" }),
         inputs: vec![
-            call(&f.net.bid(&bp), "fill", vec![nb(n_bid), iv(1), iv(0), iv(0)], "bid.fill", v, b1, 1_000),
+            call(
+                &f.net.bid(&bp),
+                "fill",
+                vec![nb(n_bid), iv(1), iv(0), iv(0), iv(if alias { 2 } else { 3 })],
+                "bid.fill",
+                v,
+                b1,
+                1_000,
+            ),
             tok_in(
                 t,
                 CARRIER,
@@ -7079,7 +7092,7 @@ fn br_alias(f: &Fx, alias: bool) -> Scn {
         payload: vec![],
     }
 }
-/// br_ioc(14 KAS) with an extra input at index 2 = the bid's refund slot (M = 3): a plain key input, or an OpTrue covenant
+/// br_ioc(14 KAS) with an extra input at index 2, that of the bid's refund output: a plain key input, or an OpTrue covenant
 /// UTXO of another covenant id (what a router intent or another order looks like to the bid).
 fn br_slot_input(f: &Fx, covenant: bool) -> Scn {
     let mut s = br_ioc(f, 14 * KAS);
@@ -7092,7 +7105,7 @@ fn br_slot_input(f: &Fx, covenant: bool) -> Scn {
     s
 }
 
-/// Terminal bid fills: the KAS beyond the delivery carrier goes back to the maker as a plain P2PK output at M - 1 - self
+/// Terminal bid fills: the KAS beyond the delivery carrier goes back to the maker as a plain P2PK output the fill names
 /// once it is REFUND_MIN or more; the delivery keeps the carrier. Honest layouts, then every way a filler could keep or
 /// redirect the refund.
 #[test]
@@ -7105,7 +7118,7 @@ fn v3_bid_refund() {
     // ---- honest fills
     let s = br_ioc(&f, 14 * KAS);
     assert_eq!(s.outputs.len(), 3, "fixture: delivery, taker KAS, refund");
-    run_ok(n, &with_name(s, "BR01+ IOC bid, 14 KAS beyond the carrier: refund at the last output, delivery keeps the carrier"));
+    run_ok(n, &with_name(s, "BR01+ IOC bid, 14 KAS beyond the carrier: refund output, delivery keeps the carrier"));
     let s = br_ioc(&f, KAS);
     assert_eq!(s.outputs.len(), 3);
     run_ok(n, &with_name(s, "BR02+ IOC bid, remainder exactly REFUND_MIN: refunded"));
@@ -7133,7 +7146,7 @@ fn v3_bid_refund() {
     let legs = br_legs(&f, true);
     let s = br_multi(&f, &legs);
     assert_eq!(s.outputs.len(), 5, "fixture: d0, d1, taker KAS, refund 1, refund 0");
-    run_ok(n, &with_name(s, "BR08+ two bids of one maker terminal in one tx: refunds at M - 2 and M - 1, bids at inputs 0 and 1"));
+    run_ok(n, &with_name(s, "BR08+ two bids of one maker terminal in one tx: one refund each, bids at inputs 0 and 1"));
     run_ok(
         n,
         &with_name(br_multi(&f, &br_legs(&f, false)), "BR09+ two bids of two makers terminal in one tx: each refund to its own maker"),
@@ -7144,7 +7157,8 @@ fn v3_bid_refund() {
     run_ok(n, &with_name(s, "BR10+ a terminal bid with a refund beside a continuing bid"));
     // the refund slot at a token input, at a plain funding input (a slot beyond the inputs is every case above)
     let mut s = br_ioc(&f, 14 * KAS);
-    s.outputs.remove(1); // [delivery, refund]: M - 1 = 1 is the taker's token input
+    s.outputs.remove(1); // [delivery, refund]: input 1 is the taker's token input
+    set_refund_out(&mut s, 0, 1);
     run_ok(n, &with_name(s, "BR11+ refund slot at a token input of the token covenant"));
     run_ok(n, &with_name(br_slot_input(&f, false), "BR12+ refund slot at a plain funding input"));
     run_ok(
@@ -7167,34 +7181,35 @@ fn v3_bid_refund() {
     run_bad(n, &with_name(s, "BR23 refund to a P2SH script of the filler's choosing"), 0);
     let mut s = br_ioc(&f, 14 * KAS);
     let r = s.outputs.len() - 1;
-    s.outputs[r].value -= 1;
-    s.outputs[1].value += 1;
-    run_bad(n, &with_name(s, "BR24 refund one sompi short (the filler keeps it)"), 0);
+    s.outputs[r].value -= 256;
+    s.outputs[1].value += 256;
+    run_bad(n, &with_name(s, "BR24 refund 256 sompi short (the filler keeps them)"), 0);
     let mut s = br_ioc(&f, 14 * KAS);
     let rv = s.outputs.pop().expect("refund").value;
     s.outputs[0].value += rv;
     run_bad(n, &with_name(s, "BR25 refund omitted, the delivery keeps everything (the old layout) at 14 KAS"), 0);
     let mut s = br_ioc(&f, 14 * KAS);
     let r = s.outputs.len() - 1;
-    s.outputs[0].value -= 1;
-    s.outputs[r].value += 1;
-    run_bad(n, &with_name(s, "BR26 refund present but the delivery carries one sompi less than deliveryCarrier"), 0);
+    s.outputs[0].value -= 256;
+    s.outputs[r].value += 256;
+    run_bad(n, &with_name(s, "BR26 refund present but the delivery carries 256 sompi less than deliveryCarrier"), 0);
     let mut s = br_ioc(&f, KAS);
     let rv = s.outputs.pop().expect("refund").value;
     s.outputs[0].value += rv;
     run_bad(n, &with_name(s, "BR27 remainder exactly REFUND_MIN with everything on the delivery (the old layout)"), 0);
     let mut s = br_ioc(&f, KAS - 1);
-    s.outputs.push(out(KAS - 1, p2pk_spk(&b_key), None));
+    push_refunds(&mut s, &[(KAS - 1, b_key)]);
     s.outputs[0].value -= (KAS - 1) as u64;
     run_bad(n, &with_name(s, "BR28 remainder REFUND_MIN - 1 split off to the maker (the delivery must hold all of it)"), 0);
     let mut s = br_ioc(&f, 14 * KAS);
     let l = s.outputs.len();
     s.outputs.swap(l - 1, l - 2);
-    run_bad(n, &with_name(s, "BR29 refund one slot off (M - 2, the taker's KAS last)"), 0);
+    run_bad(n, &with_name(s, "BR29 refund one output before the one the fill names (the taker's KAS)"), 0);
     // a continuation output beside a refund
     let mut s = br_ioc(&f, 14 * KAS);
     let bid = n.bid(&BidP { tif: 1, ..BidP::new(b_key, P245) });
     s.outputs.insert(1, out(5 * KAS, spk_of(&bid), Some((0, cov(0xb1)))));
+    set_refund_out(&mut s, 0, 3);
     run_bad(n, &with_name(s, "BR31 terminal fill with a continuation output beside the refund"), 0);
 
     // two bids sharing one refund output (the X14 pattern), swapped refunds
@@ -7203,18 +7218,15 @@ fn v3_bid_refund() {
     let mut s = two();
     s.outputs.truncate(3);
     s.outputs.push(out(r0 + r1, p2pk_spk(&b_key), None));
-    run_bad(
-        n,
-        &with_name(s, "BR32 two bids of one maker share one refund output holding the sum (the second's slot is the taker's)"),
-        1,
-    );
+    set_refund_out(&mut s, 0, 3);
+    run_bad(n, &with_name(s, "BR32 two bids of one maker share one refund output holding the sum"), 1);
     let mut s = two();
     s.outputs.truncate(3);
     s.outputs.push(out(0, p2pk_spk(&b_key), None));
     s.outputs.push(out(r0 + r1, p2pk_spk(&b_key), None));
     run_bad(
         n,
-        &with_name(s, "BR33 two bids of one maker: the last output holds the sum, the second's slot an empty P2PK of the maker"),
+        &with_name(s, "BR33 two bids of one maker: the first's refund holds the sum, the second's is an empty P2PK of the maker"),
         1,
     );
     let mut s = two();
@@ -7228,7 +7240,8 @@ fn v3_bid_refund() {
     let mut s = br_multi(&f, &br_legs(&f, false));
     let rv = s.outputs.pop().expect("refund 0").value;
     s.outputs[0].value += rv;
-    run_bad(n, &with_name(s, "BR36 two bids of two makers: the first bid's refund omitted (its slot holds the second's refund)"), 0);
+    set_refund_out(&mut s, 0, 3);
+    run_bad(n, &with_name(s, "BR36 two bids of two makers: the first bid's refund omitted, it names the second's"), 0);
 
     // refund index aliasing: the slot is another order input's positional output
     let alias = br_alias(&f, true);
@@ -7241,5 +7254,13 @@ fn v3_bid_refund() {
         n,
         &with_name(br_slot_input(&f, true), "BR38 refund slot at a covenant input of another covenant id (a router intent / order)"),
         0,
+    );
+
+    refund_out_cases!(
+        "BR",
+        || br_ioc(&f, 14 * KAS),
+        || br_multi(&f, &br_legs(&f, true)),
+        |s: Scn| run_ok(n, &s),
+        |s: Scn, i: usize| run_bad(n, &s, i)
     );
 }
