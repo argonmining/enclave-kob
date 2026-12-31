@@ -4,6 +4,7 @@
    No framework. Mobile first: 16 px gutters, no horizontal page scroll (wide tables scroll inside their own wrapper). */
 
 @import "./ui/kit/controls.css";
+@import "./ui/kit/journey.css";
 
 :root {
   color-scheme: light dark;

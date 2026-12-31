@@ -573,6 +573,7 @@ function ConfirmPopup(props: { status: SendStatus; onAnswer(ok: boolean): void }
             </ul>
           </aside>
         ) : null}
+        <h3 class="send-impact">{t('send.walletImpact')}</h3>
         <dl class="send-lines" data-testid="confirm-order-summary">
           {s.lines.map((l, i) => (
             <div class={`send-line ${l.dir ?? ''}${live.flash(`l:${i}`)}`} key={i}>

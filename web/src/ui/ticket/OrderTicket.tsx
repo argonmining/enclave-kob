@@ -1380,7 +1380,7 @@ export function OrderTicket(props: OrderTicketProps) {
       {/* what the amount costs (a buy) or yields (a sell), the figure a trader checks before the click, labelled and directly over the button, under the reason slot: one line of a fixed height,
           "—" until there is an amount; the dollars of the estimate (USD display) stand in a column of their own at its left */}
       <div class="tk-total" data-testid="order-total">
-        <span class="tk-total-label" {...(curveCost !== undefined ? { title: t('ticket.toPlaceHint') } : {})}>{t(curveCost !== undefined ? 'ticket.toPlace' : 'ticket.total')}</span>
+        <span class="tk-total-label" title={t(curveCost !== undefined ? 'ticket.toPlaceHint' : 'ticket.cost.aria')}>{t(curveCost !== undefined ? 'ticket.toPlace' : 'ticket.total')}</span>
         <div class="tk-cost" {...(footText.unit ? {} : { 'data-empty': '1' })} aria-label={t(curveCost !== undefined ? 'ticket.toPlaceHint' : 'ticket.cost.aria')} data-testid="order-cost-preview" title={footText.text === t('ticket.cost.dash') ? undefined : `${footText.text} ${footText.unit}`.trim()}>
           {footText.usd ? <span class="tk-line-usd" title={footText.usd.title || undefined} data-testid="order-cost-usd">{footText.usd.text}</span> : null}
           {!wallet.info && footText.text === t('ticket.cost.dash') ? (

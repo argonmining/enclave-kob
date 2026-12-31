@@ -246,11 +246,32 @@ export function ConnectBar(props: { gate?: boolean; ticket?: boolean } = {}) {
         </Modal>
       ) : null}
       {dialog === 'key' ? (
-        <Modal title={t(keyAllowed ? 'signer.unsupportedTitle' : 'signer.mirrorOffTitle')} onClose={() => setDialog(null)} data-testid="wallet-dialog">
+        <Modal title={t(keyAllowed ? 'signer.unsupportedTitle' : 'shell.wallet.chooseTitle')} onClose={() => setDialog(null)} data-testid="wallet-dialog">
           {keyAllowed ? (
             <p data-testid="wallet-key-unsupported">{t(phone ? 'signer.unsupportedWhyPhone' : 'signer.unsupportedWhy')}</p>
           ) : (
-            <p data-testid="wallet-key-mirror">{t('signer.mirrorOff')}</p>
+            <div class="wallet-guide" data-testid="wallet-key-mirror">
+              <p>{t('shell.wallet.extensionIntro')}</p>
+              <div class="wallet-sites">
+                {installable([], false).map((wallet) => (
+                  <a key={wallet.id} class="wallet-site" href={wallet.installUrl} target="_blank" rel="noopener noreferrer">
+                    <WalletMark id={wallet.id} label={wallet.label} />
+                    <span>{wallet.label}</span>
+                    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M9 5H4v15h15v-5M11 13 21 3m-8 0h8v8" />
+                    </svg>
+                  </a>
+                ))}
+              </div>
+              <p class="wallet-guide-hint">{t('shell.wallet.extensionHelp')}</p>
+              <p class="wallet-guide-note">
+                <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="5" y="10" width="14" height="11" rx="2" />
+                  <path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2" />
+                </svg>
+                {t('shell.wallet.extensionOnly')}
+              </p>
+            </div>
           )}
         </Modal>
       ) : null}

@@ -11,6 +11,7 @@ export default {
   'send.waitWallet': 'Waiting until {wallet} sees your last transaction...',
   'send.yourWallet': 'your wallet',
   'send.confirmTitle': 'Confirm order',
+  'send.walletImpact': 'Wallet impact',
   'send.via': 'via {wallet}',
   'send.sending': 'Sending...',
   'send.submitted.waiting': 'Submitted, waiting for a block:',

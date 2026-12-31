@@ -1,0 +1,207 @@
+/* Account entry, transaction review and the portfolio share the kit's panel palette. */
+:root .wallet-guide { display: grid; gap: 16px; }
+.wallet-guide p { margin: 0; text-wrap: pretty; }
+.wallet-sites { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr)); gap: 9px; }
+:root .wallet-site, :root .wallet-row {
+  display: flex; align-items: center; gap: 10px; min-width: 0;
+  padding: 12px; border-radius: 11px; text-decoration: none; font-weight: 600;
+}
+:root .wallet-site, :root [data-testid='wallet-choose'] .wallet-row {
+  color: var(--text); background: var(--surface); border: 1px solid var(--panel-line);
+}
+:root .wallet-site svg { margin-left: auto; color: var(--muted); }
+:root .wallet-site:is(:hover, :focus-visible),
+:root [data-testid='wallet-choose'] .wallet-row:is(:hover, :focus-visible):not(:disabled) {
+  border-color: var(--panel-focus); background: var(--panel-current); color: var(--primary);
+}
+:root .wallet-site:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+:root .wallet-row.btn-primary::after {
+  content: ''; margin-left: auto; margin-right: 4px; width: 7px; height: 7px;
+  transform: rotate(45deg); border: solid var(--primary); border-width: 1.5px 1.5px 0 0;
+}
+.wallet-site .wallet-mark, .wallet-row .wallet-mark {
+  border-radius: 9px; width: 32px; height: 32px;
+  background-image: linear-gradient(145deg, #ffffff0a, #0003);
+  box-shadow: inset 0 1px 1px #ffffff2b, inset 0 -1px 1px #0002;
+}
+.wallet-actions .btn.btn-off:not(:disabled), .empty-state-action .btn.btn-off:not(:disabled) { opacity: 1; }
+.wallet-guide-hint, .wallet-guide-note { color: var(--muted); font-size: .875rem; }
+.wallet-guide-note { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--panel-rule); padding-top: 12px; }
+.wallet-guide-note svg { color: var(--primary); flex: none; }
+
+/* The wallet and history prompts give a quiet landmark in an otherwise empty panel. */
+:root .empty-state-icon, :root .mkt-empty svg {
+  color: var(--primary); opacity: 1; flex: none; box-sizing: content-box;
+  padding: 10px; border-radius: 14px; background: var(--panel-current);
+}
+:root .empty-state-text { text-wrap: balance; line-height: 1.55; }
+:root .empty-state-compact .empty-state-icon { width: 21px; height: 21px; padding: 7px; border-radius: 10px; }
+:root [data-testid='orders-connect'] {
+  position: relative; isolation: isolate; gap: 16px; padding: clamp(40px, 8vh, 84px) 20px;
+  border-radius: 18px; border: 1px solid var(--panel-line); background: var(--surface);
+  color: var(--text);
+}
+[data-testid='orders-connect']::before {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: -1;
+  background: radial-gradient(ellipse at 50% 0%, var(--panel-current), transparent 70%),
+    repeating-linear-gradient(120deg, transparent 0 31px, var(--panel-rule) 31px 32px);
+  mask-image: linear-gradient(to bottom, #0009, transparent 85%);
+}
+:root [data-testid='orders-connect'] .empty-state-icon {
+  width: 31px; height: 31px; padding: 14px; border-radius: 18px; border: 1px solid var(--panel-focus);
+}
+:root [data-testid='orders-connect'] .empty-state-text {
+  font-size: clamp(1rem, 2vw, 1.2rem); font-weight: 560; max-width: 34ch; letter-spacing: -.015em;
+}
+:root .empty-state-action .btn.btn-pill {
+  min-height: 42px; padding-inline: 24px; border-radius: 10px; background: var(--primary); color: var(--primary-contrast);
+}
+:root .empty-state-action .btn.btn-pill:hover:not(:disabled) { background: var(--primary-hover); }
+.markets-panel [data-testid='token-list-empty'] { display: block; font-weight: 550; color: var(--text); text-wrap: balance; }
+.markets-panel [data-testid='token-list-empty']::before {
+  content: ''; display: block; width: 32px; height: 32px; margin: 0 auto 10px;
+  background: var(--muted);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M4 8h22M4 15h8M4 22h6m14 1 5 5'/%3E%3Ccircle cx='20' cy='19' r='6'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+:root .markets-panel .table-empty .btn { color: var(--primary); background: var(--panel-current); min-height: 36px; border-radius: 9px; }
+:root .markets-panel .table-empty .btn:hover { border-color: var(--primary); }
+:root .mkt-empty { gap: 12px; text-wrap: balance; }
+:root .ob .ob-none { gap: 8px; padding: 4px; text-align: center; }
+.ob-none::before { content: ''; flex: none; width: 13px; height: 2px; border-radius: 2px; background: currentColor; box-shadow: 0 -5px currentColor, 0 5px currentColor; opacity: .55; }
+
+/* Existing skeletons keep their dimensions and motion preference. */
+:root .skeleton::after { background: linear-gradient(100deg, transparent 12%, var(--skeleton) 50%, transparent 88%); }
+:root .mkt-frame-ticket.skeleton, :root .chart-box.skeleton, :root .chart-overlay.skeleton {
+  background-color: var(--surface);
+  background-image: repeating-linear-gradient(0deg, transparent 0 44px, var(--panel-rule) 44px 45px);
+}
+:root .mkt-frame-ticket.skeleton {
+  background: repeating-linear-gradient(to bottom, var(--skeleton) 0 35px, transparent 35px 62px);
+
+}
+
+/* Scroll shadows disappear at the two ends of the ticket, including when it fits. */
+:root .market-page .tk-scroll {
+  --scroll-edge: color-mix(in srgb, var(--muted) 22%, transparent);
+  scrollbar-color: color-mix(in srgb, var(--muted) 60%, transparent) transparent;
+  scroll-padding-block: 18px;
+  background:
+    linear-gradient(var(--surface) 40%, transparent) center top / 100% 30px no-repeat local,
+    linear-gradient(transparent, var(--surface) 60%) center bottom / 100% 30px no-repeat local,
+    linear-gradient(var(--scroll-edge), transparent) center top / 100% 12px no-repeat scroll,
+    linear-gradient(transparent, var(--scroll-edge)) center bottom / 100% 12px no-repeat scroll,
+    var(--surface);
+}
+:root .market-page .tk-advanced[open] { border-color: var(--panel-focus); }
+:root .market-page .tk-advanced[open] > summary { color: var(--primary); }
+/* The panel height stays fixed. Separate the expanded controls from the fold
+   so the first label starts below the edge instead of peeking through it. */
+:root .tk-advanced[open] > summary {
+  border-bottom: 1px solid var(--panel-rule); padding-bottom: 9px;
+}
+:root .tk-advanced[open] > summary::after {
+  content: ''; width: 12px; height: 12px; margin-left: auto; background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 3 5 5 5-5M3 9l5 5 5-5'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.tk-advanced-body { padding-bottom: 5px; }
+:root .market-page .tk-foot { border-top-color: var(--panel-line); background: var(--panel-bg); }
+:root .market-page .tk-total-label { font-size: .84rem; }
+.tk-total .tk-cost:not([data-empty]) { font-weight: 650; font-variant-numeric: tabular-nums; }
+
+/* Keep the review in source order. The summary reads separately from each order. */
+:root .modal-head .send-via { margin-top: 4px; font-weight: 500; }
+:root .send-confirm > h2 { font-size: 1.05rem; margin-bottom: 6px; }
+:root .send-confirm .send-net, :root .cf .cf-net {
+  display: flex; gap: 7px; align-items: baseline; width: fit-content; max-width: 100%;
+  margin: 0; font-size: .82rem; line-height: 1.45;
+}
+.send-net::before, .cf-net::before { content: ''; width: 7px; height: 7px; flex: none; border-radius: 50%; background: currentColor; }
+:root .send-confirm .send-net-main, :root .cf .cf-net-main {
+  padding: 4px 9px; border-radius: 7px; background: var(--bad-bg); color: var(--bad); font-weight: 700;
+}
+:root .send-confirm > .send-lines, :root .cf .cf-brief {
+  background: var(--surface); border: 1px solid var(--panel-focus); border-radius: 12px;
+  padding: 6px 12px; box-shadow: inset 3px 0 var(--primary);
+}
+.send-confirm .send-impact {
+  margin: 13px 0 6px; font-size: .72rem; letter-spacing: .075em; text-transform: uppercase; color: var(--muted);
+}
+:root .send-confirm .send-line { border-bottom-color: var(--panel-rule); gap: 6px 14px; padding: 5px 0; line-height: 1.4; }
+:root .send-confirm .send-line:last-child { border-bottom: 0; }
+.send-confirm .send-line > dt { min-width: 0; font-size: .86rem; }
+.send-confirm .send-line > dd { min-width: 0; font-weight: 500; }
+.send-confirm > .send-lines .send-line:first-child dd { font-size: 1.08rem; font-weight: 660; }
+:root .send-confirm .send-order { margin-top: 16px; padding-top: 0; border: none; }
+:root .send-confirm .send-order h3 { font-size: 1rem; margin-bottom: 7px; }
+:root .send-confirm .send-token {
+  border-radius: 8px; padding: 7px 10px; color: var(--text); background: var(--panel-hover);
+  font: .75rem/1.48 ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere;
+}
+:root .send-confirm .send-identity { border-top: 1px solid var(--panel-line); padding-top: 12px; }
+:root .cf .cf-row { padding-block: 6px; border-bottom-style: solid; border-bottom-color: var(--panel-rule); }
+:root .cf .cf-row:last-child { border-bottom: none; }
+:root .cf :is(.cf-more, .cf-advanced, .cf-flows) { border-radius: 10px; border-color: var(--panel-line); }
+.cf :is(.cf-more, .cf-advanced, .cf-flows) > summary,
+.portfolio-settings > summary { list-style: none; }
+.cf summary::-webkit-details-marker, .portfolio-settings > summary::-webkit-details-marker { display: none; }
+.cf :is(.cf-more, .cf-advanced, .cf-flows) > summary::before,
+.portfolio-settings > summary::before {
+  content: ''; display: inline-block; width: 7px; height: 7px; margin: 0 10px 2px 1px; color: var(--primary);
+  border: solid currentColor; border-width: 1.5px 1.5px 0 0; transform: rotate(45deg);
+}
+.cf :is(.cf-more, .cf-advanced, .cf-flows)[open] > summary::before,
+.portfolio-settings[open] > summary::before { transform: translateY(-1px) rotate(135deg); }
+:root .cf .cf-ack { border-radius: 11px; }
+:root .cf .cf-stages { font-variant-numeric: tabular-nums; }
+:root .cf .cf-stage-active { font-weight: 650; }
+:root .cf .cf-actions, :root [data-testid='confirm-order'] .modal-foot { gap: 10px; }
+:root .cf-actions .btn, :root [data-testid='confirm-order'] .modal-foot .btn {
+  min-height: 42px; padding-inline: 14px; border-radius: 10px;
+}
+@media (max-width: 560px) {
+  :root .send-confirm .send-line { gap: 4px 10px; padding-block: 4px; line-height: 1.34; }
+  :root .send-confirm .send-line dd { font-size: .88rem; }
+  :root .send-confirm .send-line dt { font-size: .81rem; }
+  :root .send-confirm > .send-lines { padding: 4px 10px; }
+  :root .send-confirm .send-order { margin-top: 12px; }
+  :root .send-confirm .send-token { padding: 6px 8px; line-height: 1.35; }
+  :root [data-testid='confirm-order'] :is(.modal-head, .modal-foot) { padding-block: 8px; }
+  :root [data-testid='confirm-order'] .modal-body { padding-block: 12px; }
+  :root .send-confirm .send-line:not(:has(.send-mono)) > dt { flex: 1 1 42%; }
+  :root .send-confirm .send-line:not(:has(.send-mono)) > dd { flex: 1 1 58%; }
+  :root .cf .cf-brief .cf-row { gap: 3px; }
+  :root .cf .cf-brief .cf-detail { font-size: .81rem; }
+  :root .cf-actions .btn, :root [data-testid='confirm-order'] .modal-foot .btn { padding-inline: 10px; min-height: 44px; }
+}
+
+/* Stable table geometry is important for live rows and measured portfolio cards. */
+:root :is(.pf-strip, .sum-strip) { border-radius: 14px; border-color: var(--panel-line); background-color: var(--panel-rule); }
+:root .pf-root .pf-stat { padding-block: 14px; gap: 6px; }
+.pf-strip .pf-stat:first-child, .sum-strip-now .sum-orders {
+  background: linear-gradient(115deg, var(--panel-current), var(--surface));
+}
+.pf-stat:first-child .pf-v { color: var(--primary); }
+.pf-stat .pf-k, .sum-stat .sum-k { font-weight: 530; }
+:root .pf-tabbar .tabs button[aria-selected='true'] { color: var(--primary); }
+:root .pf-root .section, :root .pf-root .portfolio-settings, :root .act.section { border-radius: 14px; }
+:root .pf-root .section-head h2, :root .act .section-head h2 { font-size: 1.06rem; letter-spacing: -.015em; }
+:root .pf-root .dt[data-fold='cards'] .dt-group { border-radius: 11px; border-color: var(--panel-line); background: var(--panel-bg); }
+:root .pf-root .dt[data-fold='cards'] .dt-body { gap: 9px; }
+:root .pf-root .dt-group, :root .act .act-row { border-bottom-color: var(--panel-rule); }
+.pf-root .dt-head, .act .act-head { font-weight: 550; }
+.pf-root .dt-details, .pf-root .or-details { background: var(--panel-bg); }
+:root .pf-root .or-bar { border-radius: 4px; overflow: hidden; }
+:root .pf-root .dt-chev[aria-expanded='true'] { color: var(--primary); background: var(--panel-current); }
+.pf-root .bal-name { text-decoration-thickness: 1px; text-underline-offset: 3px; }
+@media (hover: hover) {
+  .pf-root .dt-group:hover > .dt-row, .act .act-row:hover { background-color: var(--panel-hover); }
+}
+:root .copy-btn[data-state='copied'] { background: var(--ok-bg); color: var(--ok); }
+:root .copy-btn[data-state='failed'] { background: var(--bad-bg); color: var(--bad); }
+@media (prefers-reduced-motion: no-preference) {
+  .wallet-site, .pf-root .dt-row {
+    transition: color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
+  }
+  .send-confirm, .cf-brief, .wallet-guide { animation: review-in var(--dur) var(--ease-out) backwards; }
+  @keyframes review-in { from { opacity: .7; transform: translateY(3px); } }
+}

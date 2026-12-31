@@ -65,7 +65,7 @@
 /* the leading columns are the same in the three: Time, Market, (Type,) Side, Price, Amount, Total / Value; then what is particular to the table; the chevron last */
 .dt-orders-open {
   --dt-cols: 10.4em minmax(120px, 2fr) minmax(48px, 0.6fr) 40px minmax(92px, 1fr) minmax(96px, 1.2fr) minmax(104px, 1fr) minmax(112px, 1.3fr) minmax(92px, 1fr) 70px var(--dt-chev);
-  --dt-cols-1: 6.4em minmax(104px, 2fr) minmax(48px, 0.6fr) 38px minmax(80px, 1fr) minmax(88px, 1.2fr) minmax(92px, 1fr) minmax(100px, 1.3fr) minmax(84px, 1fr) 64px var(--dt-chev);
+  --dt-cols-1: 6.4em minmax(104px, 2fr) minmax(48px, 0.6fr) 38px minmax(80px, 1fr) minmax(88px, 1.2fr) minmax(104px, 1fr) minmax(100px, 1.3fr) minmax(84px, 1fr) 64px var(--dt-chev);
   --dt-cols-2: 6.4em minmax(104px, 2fr) minmax(48px, 0.6fr) 38px minmax(80px, 1fr) minmax(96px, 1.2fr) minmax(100px, 1.3fr) minmax(84px, 1fr) 64px var(--dt-chev);
 }
 .dt-orders-history {
