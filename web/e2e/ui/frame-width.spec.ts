@@ -5,7 +5,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixtures';
 
-test.use({ autoOpen: false });
+test.use({ appConfig: { home: 'landing' }, autoOpen: false });
 
 const gutter = (w: number) => Math.min(32, Math.max(16, w * 0.025));
 const noScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);

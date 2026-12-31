@@ -10,7 +10,7 @@ import { expect, test } from '../fixtures';
 import { connectWallet, listExkcc } from '../helpers/env';
 import { MIN_TEXT_CONTRAST, textContrast } from '../../src/ui/kit/contrast';
 
-test.use({ autoOpen: false });
+test.use({ appConfig: { home: 'landing' }, autoOpen: false });
 
 const THEMES = ['dark', 'light'] as const;
 type Theme = (typeof THEMES)[number];

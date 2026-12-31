@@ -189,8 +189,8 @@ export function usdTokenOf<T extends { covenantId: string }>(quoteTokens: Readon
 export type HomeTarget = { name: 'pair'; base: string; quote: string } | { name: 'token'; covenantId: string } | { name: 'market' } | { name: 'landing' };
 
 /**
- * The landing screen of config `home`. The values are `landing` (the default, the landing page in
- * src/ui/landing), `list`, `kas-usd`, `usd:<id>`, `market:<id>` and `auto`.
+ * The landing screen of config `home`. The values are `landing` (the introduction),
+ * `list` (the default), `kas-usd`, `usd:<id>`, `market:<id>` and `auto`.
  * - `kas-usd` is the USD token's own market page, a native market with its book, trades and
  *   ticket. It is not a derived route.
  * - `usd:<id>` is that token in USD, the tradable pair page `<id>/<USD token>`. It needs the USD

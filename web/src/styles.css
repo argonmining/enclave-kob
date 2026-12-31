@@ -10,20 +10,20 @@
   --dur: 160ms;
   --dur-slow: 200ms;
   --ease-out: cubic-bezier(0.2, 0, 0, 1);
-  --bg: #fafafa;
+  --bg: #f4f7f8;
   --surface: #ffffff;
-  --surface-2: #f0f0f0;
-  --surface-3: #e6e6e6;
-  --border: #d6d6d6;
+  --surface-2: #eef3f5;
+  --surface-3: #e2eaec;
+  --border: #d6e0e3;
   --grid: rgba(10, 20, 19, 0.07);
   --skeleton: rgba(10, 20, 19, 0.07);
-  --text: #0a1312;
-  --muted: #4b4f4e;
-  --primary: #1a7457;
-  --primary-hover: #135c45;
+  --text: #102127;
+  --muted: #50636c;
+  --primary: #087564;
+  --primary-hover: #075f53;
   --primary-contrast: #ffffff;
   --link: #196a60;
-  --focus: #1a7457;
+  --focus: #087564;
   --buy: #06704a;
   --buy-bg: rgba(10, 150, 95, 0.12);
   --sell: #b8283e;
@@ -42,15 +42,15 @@
   --info-bg: #e4eefb;
   --overlay: rgba(5, 8, 8, 0.55);
   --shadow: 0 6px 24px rgba(5, 8, 8, 0.18);
-  --radius: 8px;
-  --radius-sm: 5px;
+  --radius: 11px;
+  --radius-sm: 7px;
   /* the thin ring around a token icon (picture or letter): contrast against the page in either theme, outside the icon so its size does not change */
   --tk-outline: rgba(0, 0, 0, 0.12);
   /* the boot mark (ui/shell/BootMark.tsx): the Kaspa icon's published green and inner circle, the tokens orbiting it */
   --boot-kaspa: #70c7ba;
   --boot-kaspa-in: #ffffff;
   --boot-planet: #5b7f79;
-  --boot-orbit: #e6e6e6;
+  --boot-orbit: #e2eaec;
   --boot-trail: #3f9e90;
   --boot-buy: #2c9e77;
   --gutter: 16px;
@@ -76,28 +76,28 @@
   --tier-silver-bg: rgba(190, 200, 210, 0.12);
   --tier-bronze-bg: rgba(205, 127, 50, 0.16);
   --tier-gold-edge: #e0b030;
-  --bg: #070707;
-  --surface: #141414;
-  --surface-2: #1e1e1e;
-  --surface-3: #212121;
-  --border: #2f2f2f;
+  --bg: #080f14;
+  --surface: #10191f;
+  --surface-2: #19252c;
+  --surface-3: #223138;
+  --border: #293840;
   --grid: rgba(178, 178, 178, 0.1);
-  --text: #f4f4f4;
-  --muted: #b2b2b2;
-  --primary: #4bb990;
-  --primary-hover: #77d0ad;
+  --text: #ecf5f7;
+  --muted: #9aafb8;
+  --primary: #5ddabd;
+  --primary-hover: #86e9d5;
   --primary-contrast: #03211d;
   --link: #70c7ba;
   --focus: #70c7ba;
-  --buy: #2ebd85;
+  --buy: #40d6a0;
   --buy-bg: rgba(46, 189, 133, 0.14);
-  --sell: #f6465d;
+  --sell: #ff6b81;
   --sell-bg: rgba(246, 70, 93, 0.14);
-  --ok: #2ebd85;
+  --ok: #40d6a0;
   --ok-bg: rgba(46, 189, 133, 0.14);
   --warn: #f2b350;
   --warn-bg: rgba(242, 179, 80, 0.14);
-  --bad: #f6465d;
+  --bad: #ff6b81;
   --bad-bg: rgba(246, 70, 93, 0.14);
   --info: #79b4ff;
   --info-bg: rgba(121, 180, 255, 0.14);
@@ -109,7 +109,7 @@
   --boot-planet: #8fb3ad;
   --boot-orbit: #222222;
   --boot-trail: #70c7ba;
-  --boot-buy: #4bb990;
+  --boot-buy: #5ddabd;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
@@ -117,28 +117,28 @@
     --tier-silver-bg: rgba(190, 200, 210, 0.12);
     --tier-bronze-bg: rgba(205, 127, 50, 0.16);
     --tier-gold-edge: #e0b030;
-    --bg: #070707;
-    --surface: #141414;
-    --surface-2: #1e1e1e;
-    --surface-3: #212121;
-    --border: #2f2f2f;
+    --bg: #080f14;
+    --surface: #10191f;
+    --surface-2: #19252c;
+    --surface-3: #223138;
+    --border: #293840;
     --grid: rgba(178, 178, 178, 0.1);
-    --text: #f4f4f4;
-    --muted: #b2b2b2;
-    --primary: #4bb990;
-    --primary-hover: #77d0ad;
+    --text: #ecf5f7;
+    --muted: #9aafb8;
+    --primary: #5ddabd;
+    --primary-hover: #86e9d5;
     --primary-contrast: #03211d;
     --link: #70c7ba;
     --focus: #70c7ba;
-    --buy: #2ebd85;
+    --buy: #40d6a0;
     --buy-bg: rgba(46, 189, 133, 0.14);
-    --sell: #f6465d;
+    --sell: #ff6b81;
     --sell-bg: rgba(246, 70, 93, 0.14);
-    --ok: #2ebd85;
+    --ok: #40d6a0;
     --ok-bg: rgba(46, 189, 133, 0.14);
     --warn: #f2b350;
     --warn-bg: rgba(242, 179, 80, 0.14);
-    --bad: #f6465d;
+    --bad: #ff6b81;
     --bad-bg: rgba(246, 70, 93, 0.14);
     --info: #79b4ff;
     --info-bg: rgba(121, 180, 255, 0.14);
@@ -150,7 +150,7 @@
     --boot-planet: #8fb3ad;
     --boot-orbit: #222222;
     --boot-trail: #70c7ba;
-    --boot-buy: #4bb990;
+    --boot-buy: #5ddabd;
   }
 }
 :root[data-theme='light'] { color-scheme: light; }
@@ -276,6 +276,16 @@ small, .small { font-size: 0.85em; }
 @media (pointer: coarse) { .btn-pill.btn-sm { min-height: 36px; } }
 .header .header-tools .btn-icon, .header .header-tools .notify-bell, .header .header-tools .menu-button { min-width: var(--ctl-h); padding: 0 7px; }
 .header-tools { display: flex; flex-wrap: nowrap; gap: 8px; align-items: center; margin-left: auto; min-width: 0; }
+.header[data-context="app"] { border-bottom-color: var(--grid); }
+.header[data-context="app"] .nav a[aria-current="page"] {
+  background: color-mix(in srgb, var(--primary) 10%, transparent);
+  color: var(--primary); box-shadow: none; font-weight: 620;
+}
+.header-wallet .btn.btn-pill {
+  background: var(--primary); color: var(--primary-contrast); border-color: transparent; border-radius: 9px;
+}
+.header-wallet .btn.btn-pill:hover:not(:disabled) { background: var(--primary-hover); color: var(--primary-contrast); border-color: transparent; }
+.header-wallet .btn.btn-pill.btn-off { opacity: 1; background: var(--surface-2); color: var(--text); border-color: var(--border); }
 .header-wallet { display: flex; align-items: center; min-width: 0; }
 /* the connected wallet: ONE chip that is the button of its menu (WalletButton.tsx): the wallet icon, the address, a network badge only when it differs from the
    app's, a chevron. Copy, the explorer and Disconnect are in the menu under it, not beside the address */

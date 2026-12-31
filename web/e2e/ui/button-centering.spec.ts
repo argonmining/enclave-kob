@@ -15,7 +15,7 @@ import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '../fixtures';
 import { mockKascov, programHash, type MockKascovToken } from '../helpers/kascov';
 
-test.use({ autoOpen: false, deviceScaleFactor: 3 });
+test.use({ appConfig: { home: 'landing' }, autoOpen: false, deviceScaleFactor: 3 });
 
 const ID = (n: number) => n.toString(16).padStart(4, '0').repeat(16);
 const tokens: MockKascovToken[] = Array.from({ length: 60 }, (_, i) => ({ covenant_id: ID(0x1000 + i), claimed_ticker: `T${String(i).padStart(3, '0')}`, claimed_name: `Token ${i}`, program: programHash('KCC20PublicMint') }));

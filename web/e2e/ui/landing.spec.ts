@@ -1,4 +1,4 @@
-// The landing page: what the empty hash shows by default (config `home` = `landing`), a full page
+// With `home` set to `landing`, the empty hash opens the introduction as a full page
 // in place of the app's tabs and banners, in the same frame as the app (one header row and one
 // footer, Frame.tsx). "Open the app" goes to the market list (#/market). The app's logo comes back
 // to it. Phone (390 px) and desktop (1440 px).
@@ -7,7 +7,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixtures';
 
-test.use({ autoOpen: false });
+test.use({ appConfig: { home: 'landing' }, autoOpen: false });
 
 const noScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 const shots = process.env.KOB_LP_SHOTS;
@@ -110,9 +110,9 @@ for (const [width, height] of [
   });
 }
 
-test.describe("an operator's explicit home", () => {
-  test.use({ appConfig: { home: 'list' } });
-  test('home: list shows the market list at the empty hash, with the header', async ({ appPage: page }) => {
+test.describe('default home', () => {
+  test.use({ appConfig: {} });
+  test('the default shows the market list at the empty hash, with the header', async ({ appPage: page }) => {
     await page.goto('/');
     await expect(page.getByTestId('token-list-view')).toBeVisible();
     await expect(page.getByTestId('brand')).toBeVisible();
@@ -150,7 +150,7 @@ test.describe('the trust us row', () => {
 });
 
 test.describe('mainnet build', () => {
-  test.use({ appConfig: { network: 'mainnet' } });
+  test.use({ appConfig: { network: 'mainnet', home: 'landing' } });
   test('the chip names mainnet, and nothing on the page says testnet', async ({ appPage: page }) => {
     await page.goto('/');
     await expect(page.getByTestId('landing')).toHaveAttribute('data-network', 'mainnet');

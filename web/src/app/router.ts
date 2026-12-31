@@ -7,8 +7,8 @@
 // - `#/portfolio` is the Portfolio page. `#/portfolio/<tab>` and `#/portfolio/recover` open a tab.
 // - `#/settings`, `#/disclaimer` and `#/support`. Support shows the market list while there is no
 //   donation address (ui/support/support-model.ts).
-// An empty hash is the landing screen (`home`). Config `home` chooses it: by default the landing
-// page (src/ui/landing), or a chart or the list. An unknown hash is the market list.
+// The empty hash uses the configured home, normally the market list.
+// The introduction, a chart or a pair can be selected explicitly.
 //
 // Parsing and formatting are pure and tested in router.test.ts. Only `useRoute` and `navigate`
 // touch `window`.

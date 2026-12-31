@@ -69,7 +69,7 @@ test.describe('a listed host', () => {
 });
 
 test.describe('a host that is not listed', () => {
-  test.use({ appConfig: { landingOnlyHosts: ['kob.example.org'] } });
+  test.use({ appConfig: { home: 'landing', landingOnlyHosts: ['kob.example.org'] } });
 
   test('keeps the app: the landing page at the empty hash with "Open the app", the app on every other route', async ({ appPage: page }) => {
     await page.goto('/');

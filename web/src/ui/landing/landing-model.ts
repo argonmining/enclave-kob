@@ -84,7 +84,7 @@ export function publicApiUrl(indexerUrl: string | null | undefined): string | nu
 }
 
 /**
- * What the empty hash shows, from config `home`. By default (`landing`) it is the landing page.
+ * What the empty hash shows, from config `home`. By default it opens the market list.
  * An explicit `home` of an operator (`auto`, `list`, `kas-usd`, `usd:<id>` or `market:<id>`) gives
  * a market view inside the app shell (usd-model.ts `resolveHome`). The market list is always
  * `#/market`.

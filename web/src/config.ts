@@ -76,13 +76,11 @@ export interface AppConfig {
   quoteTokens: Record<string, QuoteCurrency>;
   /**
    * The landing screen, for an empty hash. The values are:
-   * - `landing`, the default. It is the landing page in src/ui/landing, which says what KOB is and
-   *   has its own nav and an "Open the app" button to `#/market`. A visitor arriving from outside
-   *   sees it.
+   * - `list`, the default. Opens the token markets in the app.
+   * - `landing`, the optional introduction with its own navigation and a link to `#/market`.
    * - `auto`. It opens the market of the USD token, <ticker>/KAS, when a USD reference token is
    *   configured. Otherwise it opens the market of the first tradable registry token, and
    *   otherwise the market list.
-   * - `list`.
    * - `kas-usd`, the market of the USD token.
    * - `usd:<covenant id>`, the pair page `<id>/<USD token>`.
    * - `market:<covenant id>`, the market page of that token.
@@ -218,7 +216,7 @@ export const DEFAULT_CONFIG: Readonly<AppConfig> = Object.freeze({
   fees: DEFAULT_FEES,
   allowQueryOverrides: false,
   quoteTokens: Object.freeze({}) as Record<string, QuoteCurrency>,
-  home: 'landing' as HomeSetting,
+  home: 'list' as HomeSetting,
   explorerUrl: '',
   tokenNamesUrl: DEFAULT_TOKEN_NAMES_URL,
   marketStartToleranceBps: 1_000,

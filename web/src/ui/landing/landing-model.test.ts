@@ -15,8 +15,17 @@ const tokens = [
 const src = (p: string) => readFileSync(fileURLToPath(new URL(`../../${p}`, import.meta.url)), 'utf8');
 
 describe('landing routing', () => {
-  it('the empty hash shows the landing page by default (a visitor from outside), whatever the tokens or the USD reference', () => {
-    const { config } = resolveConfig({});
+  it('opens the market list directly on both networks without choosing a token', () => {
+    for (const network of ['mainnet', 'testnet-10']) {
+      const { config } = resolveConfig({ file: { network, lockNetwork: true, quoteTokens: { [B]: 'USD' } } });
+      for (const h of ['', '#', '#/']) expect(showsLanding(parseHash(h), config, tokens)).toBe(false);
+      expect(homeTargetOf(config, tokens)).toEqual({ name: 'market' });
+      expect(homeTargetOf(config, [])).toEqual({ name: 'market' });
+    }
+  });
+
+  it('an explicit landing page takes precedence over tokens and the USD reference', () => {
+    const { config } = resolveConfig({ file: { home: 'landing' } });
     expect(config.home).toBe('landing');
     for (const h of ['', '#', '#/']) expect(showsLanding(parseHash(h), config, tokens)).toBe(true);
     expect(showsLanding(parseHash(''), { ...config, quoteTokens: { [B]: 'USD' } }, tokens)).toBe(true);
@@ -43,11 +52,11 @@ describe('landing routing', () => {
     expect(at('list')).toEqual({ shows: false, target: { name: 'market' } });
     expect(at(`market:${B}`)).toEqual({ shows: false, target: { name: 'token', covenantId: B } });
     expect(at(`usd:${A}`, { [B]: 'USD' })).toEqual({ shows: false, target: { name: 'pair', base: A, quote: B } });
-    // an invalid value is reported and the default (the landing page) applies
-    expect(at('chart-please').shows).toBe(true);
+    // an invalid value is reported and the market list is the fallback
+    expect(at('chart-please')).toEqual({ shows: false, target: { name: 'market' } });
   });
 
-  it('the header logo links to the empty hash (the landing page), the Market tab to #/market', () => {
+  it('the header logo links to the empty hash (the configured home), the Market tab to #/market', () => {
     expect(routeToHash({ name: 'home' })).toBe('#/');
     const header = src('ui/shell/Header.tsx');
     expect(header).toContain(`<Brand href={routeToHash({ name: 'home' })} testid="brand" />`);

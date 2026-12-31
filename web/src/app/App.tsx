@@ -1,5 +1,5 @@
 // The application shell. It holds the header, the status bar, the wrong-network banner, the routed
-// view, the footer and the toasts. At the empty hash, by default, the landing page takes its place.
+// view, the footer and the toasts. The optional introduction replaces the shell at the empty hash.
 // On a landing-only host (config `landingOnly`) the landing page is the whole site: LandingOnlyApp.
 import { useEffect, useRef } from 'preact/hooks';
 import type { AppConfig, ConfigWarning, StoredOverride } from '../config';
@@ -34,9 +34,8 @@ import { routeToHash, useRoute, type Route } from './router';
 import { Titled } from './page-title';
 
 /**
- * The empty hash inside the shell, which shows an operator's explicit config `home`: a chart, a
- * pair or the list. The default `landing` never gets here, because the App draws the landing page
- * in place of the whole shell (`showsLanding`). The market list stays at `#/market`.
+ * The default home shows the market list. Explicit market and pair settings open the
+ * corresponding trading view. The optional introduction is rendered outside the shell.
  */
 function HomeView() {
   const { config, registry } = useServices();
@@ -198,7 +197,7 @@ export function App(props: { warnings: ConfigWarning[]; storedOverrides?: Stored
     };
   }, [services.feed, manualStandalone]);
 
-  // The empty hash with the default config `home` shows the landing page in place of the whole
+  // The empty hash with `home: 'landing'` shows the landing page in place of the whole
   // shell of tabs, bell and views. It is a full page in the shared frame (Frame.tsx), with its own
   // header row and the same footer. Every other route shows the shell.
   const landing = showsLanding(route, services.config, services.registry.tokens);

@@ -22,7 +22,9 @@ import { hasKascovMismatch, KascovMismatch, KascovNote } from './KascovNote';
 import { mergeKascov } from './kascov-merge';
 import { TokenIcon } from './TokenIcon';
 import { TokenNote } from './TokenNote';
+import { MarketOverview } from './MarketOverview';
 import './market.css';
+import './markets-home.css';
 import {
   ariaSort, DEFAULT_SORT, filterPairs, heldEntry, kascovEntry, keepOrder, listedPairs, LOADING, nextSort, NONE, pageWindow, pairEntry, pairHasDecimals, pairLabelOf, sortEntries, tokenEntry,
   type Cell, type ListedPair, type ListEntry, type Slot, type SortKey, type SortState,
@@ -229,7 +231,13 @@ function TokenTableRow({ row, entry, step, favorite, onFavorite, hidden, onHide,
   }, [menu, row.covenantId]);
   useEffect(() => { if (!phone) { setMenu(false); setIdOpen(false); } }, [phone]);
   return (
-    <tr class={`ml-in${again ? ` ml-again-${again}` : ''}${leaving ? ' ml-out' : ''}`} style={`--i:${step}`} data-testid={`token-row-${row.covenantId}`} data-source={row.source} data-tradable={row.tradable ? '1' : '0'} data-held={held ? '1' : undefined} data-state={rowState(entry)}>
+    <tr
+      onClick={(e) => {
+        if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || window.getSelection()?.toString()) return;
+        if ((e.target as Element).closest('button, a, input, code, [role="button"], .ml-actions, .ml-line2, .ml-badges, .ml-via')) return;
+        navigate(tokenRoute(row.covenantId));
+      }}
+      class={`ml-in${again ? ` ml-again-${again}` : ''}${leaving ? ' ml-out' : ''}`} style={`--i:${step}`} data-testid={`token-row-${row.covenantId}`} data-source={row.source} data-tradable={row.tradable ? '1' : '0'} data-held={held ? '1' : undefined} data-state={rowState(entry)}>
       <td>
         <div class="ml-name">
           <span class={`ml-actions${menu ? ' is-open' : ''}`} role={phone ? 'menu' : undefined}>
@@ -365,6 +373,7 @@ export function TokenList(props: { invalidToken?: string }) {
   const readPairs = favoritesOnly && favorites.pairs.length > 0;
   const pairs = useAsync((signal) => (indexer && readPairs ? indexer.pairs(undefined, { signal }) : Promise.resolve(null)), [indexer, !!sa?.active, readPairs]);
   const [query, setQuery] = useState('');
+  const compactSearch = useMedia('(max-width: 560px)');
   const [pasted, setPasted] = useState<IndexerTokenView[]>([]);
   const [sort, setSort] = useState<SortState>(DEFAULT_SORT);
   const [generation, setGeneration] = useState(0);
@@ -553,22 +562,38 @@ export function TokenList(props: { invalidToken?: string }) {
   const noTokenTable = favoritesOnly && shownRows.length === 0 && shownPairs.length > 0;
 
   return (
-    <div class="stack" data-testid="token-list-view">
+    <div class="stack markets-home" data-testid="token-list-view">
+      <MarketOverview rate={rate} tokens={tokens.error || sa?.active ? null : tokens.data} />
       {props.invalidToken ? <Banner tone="warn" data-testid="banner-bad-token">{t('market.badTokenId', { id: props.invalidToken })}</Banner> : null}
-      <Section
-        title={t('market.title')}
-        actions={<Button small onClick={refresh} loading={tokens.loading && !!tokens.data}>{t('common.refresh')}</Button>}
-        data-testid="token-list"
-      >
+      <Section class="markets-panel" data-testid="token-list">
         <div class="ml-tools" ref={listTop}>
-          <div class="ml-search">
-            <Field label={t('market.search.label')} type="search" value={query} onValue={setQuery} placeholder={t('market.search.placeholder')} data-testid="token-search" />
+          <div class="markets-views" role="group" aria-label={t('market.overview.views')}>
+            <button type="button" data-testid="markets-all" aria-pressed={!favoritesOnly && !hiddenOnly && !filters.held} onClick={() => setFilters(NO_FILTERS)}>
+              {t('market.title')}
+            </button>
+            <button type="button" data-testid="markets-favorites" aria-pressed={favoritesOnly} onClick={() => setFilters({ ...NO_FILTERS, favorites: true })}>
+              <svg viewBox="0 0 24 24" width="16" height="16" fill={favoritesOnly ? 'currentColor' : 'none'} stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3.4l2.66 5.39 5.95.87-4.3 4.2 1.01 5.92L12 17l-5.32 2.78 1.01-5.92-4.3-4.2 5.95-.87z" />
+              </svg>
+              {t('market.favorites')}
+            </button>
           </div>
-          <ListFilterMenu filters={filters} items={filterItems} onToggle={(k) => setFilters((f) => toggleFilter(f, k))} onClear={() => setFilters(NO_FILTERS)} />
           <PairPicker rows={rows} />
-          <RowsControl id="token-list" size={pageSize} onSize={setPageSize} />
+          <div class="markets-search">
+            <div class="ml-search">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+                <circle cx="10.5" cy="10.5" r="7" /><path d="m16 16 5 5" />
+              </svg>
+              <Field label={t('market.search.label')} type="search" value={query} onValue={setQuery} placeholder={t(compactSearch ? 'market.search.label' : 'market.search.placeholder')} data-testid="token-search" />
+            </div>
+            <ListFilterMenu filters={filters} items={filterItems} onToggle={(k) => setFilters((f) => toggleFilter(f, k))} onClear={() => setFilters(NO_FILTERS)} />
+            <Button small class="markets-refresh" aria-label={t('common.refresh')} title={t('common.refresh')} onClick={refresh} loading={tokens.loading && !!tokens.data}>
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M20 10a8 8 0 1 0-.7 5M20 4v6h-6" />
+              </svg>
+            </Button>
+          </div>
         </div>
-        <ListLegend names={kascov.status} />
         <FiatNote />
         <ErrorBanner error={tokens.error} title={t('market.list.indexerError')} onRetry={tokens.reload} data-testid="token-list-error" />
         {noTokenTable ? null : (
@@ -583,7 +608,13 @@ export function TokenList(props: { invalidToken?: string }) {
               {!open ? (
                 Array.from({ length: SKELETON_ROWS }, (_, i) => <SkeletonRow key={i} />)
               ) : shownRows.length === 0 ? (
-                <TableMessage colSpan={cols} data-testid="token-list-empty">{query ? t('market.list.noMatch') : filters.held ? t('market.held.empty') : favoritesOnly ? t('market.favorites.empty') : hiddenOnly ? t('market.hidden.empty') : t('market.list.empty')}</TableMessage>
+                <TableMessage colSpan={cols}>
+                  <span data-testid="token-list-empty">{query ? t('market.list.noMatch') : filters.held ? t('market.held.empty') : favoritesOnly ? t('market.favorites.empty') : hiddenOnly ? t('market.hidden.empty') : t('market.list.empty')}</span>
+                  {!query && favoritesOnly && !filters.held ? <div class="small">{t('market.favorites.hint')}</div> : null}
+                  {query || filters.held || favoritesOnly || hiddenOnly ? (
+                    <Button small onClick={() => { setQuery(''); setFilters(NO_FILTERS); }} data-testid="markets-reset">{t('market.list.reset')}</Button>
+                  ) : null}
+                </TableMessage>
               ) : (
                 windowRows.map(({ row, entry }, i) => (
                   <TokenTableRow
@@ -604,7 +635,6 @@ export function TokenList(props: { invalidToken?: string }) {
             </tbody>
           </Table>
         )}
-        {open ? <ListPager id="token-list" window={pager} total={shownRows.length} hasNext={pager.page + 1 < pager.pages} onPage={turnTo} /> : null}
         {!indexer ? <p class="small muted">{t('market.list.noIndexer')}</p> : null}
         {kascov.status === 'unavailable' ? <p class="small muted" data-testid="kascov-unavailable">{t('market.list.kascovDown')}</p> : null}
         {open && shownPairs.length > 0 ? (
@@ -622,6 +652,11 @@ export function TokenList(props: { invalidToken?: string }) {
             </Table>
           </div>
         ) : null}
+        <div class="markets-foot">
+          <ListLegend names={kascov.status} />
+          {open ? <ListPager id="token-list" window={pager} total={shownRows.length} hasNext={pager.page + 1 < pager.pages} onPage={turnTo} /> : null}
+          <RowsControl id="token-list" size={pageSize} onSize={setPageSize} />
+        </div>
       </Section>
       <AddUnknownToken onFound={(v) => setPasted((p) => (p.some((x) => x.covenant_id === v.covenant_id) ? p : [...p, v]))} />
     </div>

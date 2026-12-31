@@ -40,7 +40,7 @@ describe('mergeConfig', () => {
     expect(mergeConfig()).toEqual({
       network: 'mainnet', indexerUrl: '', extraIndexerUrls: [], nodeUrl: '', registryUrl: './registry/tokens.json',
       features: { kastle: false, test: false, priorityFee: false }, fees: { dynamic: true, maxRate: 10_000, maxFeeKas: 1 }, allowQueryOverrides: false,
-      quoteTokens: {}, home: 'landing', explorerUrl: '', tokenNamesUrl: 'https://kascov.io/data', marketStartToleranceBps: 1000,
+      quoteTokens: {}, home: 'list', explorerUrl: '', tokenNamesUrl: 'https://kascov.io/data', marketStartToleranceBps: 1000,
       logoBlocklistUrl: '', ipfsGatewayUrl: 'https://dweb.link/ipfs', standalone: { manual: false, auto: true, autoReturn: true },
       deploymentNetwork: 'mainnet', hostNetwork: 'mainnet', landingOnly: false, serverNetworks: ['mainnet'], lockNetwork: false, incident: null,
     });
@@ -278,15 +278,15 @@ describe('USD quote tokens and the landing screen', () => {
     expect(bad.config.quoteTokens).toEqual({});
     expect(bad.warnings.some((w) => w.field === 'quoteTokens')).toBe(true);
   });
-  it('home: the landing page by default, validated', () => {
-    expect(resolveConfig({}).config.home).toBe('landing');
+  it('home: the token list by default, validated', () => {
+    expect(resolveConfig({}).config.home).toBe('list');
     expect(resolveConfig({ file: { home: 'auto' } }).config.home).toBe('auto');
     expect(resolveConfig({ file: { home: 'landing' } }).config.home).toBe('landing');
     expect(resolveConfig({ file: { home: 'list' } }).config.home).toBe('list');
     expect(resolveConfig({ file: { home: `usd:${ID}` } }).config.home).toBe(`usd:${ID}`);
     expect(resolveConfig({ settings: { home: 'kas-usd' } }).config.home).toBe('kas-usd');
     const r = resolveConfig({ file: { home: 'usd:nope' } });
-    expect(r.config.home).toBe('landing');
+    expect(r.config.home).toBe('list');
     expect(r.warnings.some((w) => w.field === 'home')).toBe(true);
   });
 });
@@ -403,7 +403,7 @@ describe("the deployment's servers belong to the deployment's network", () => {
     const r = resolveConfig({ file, settings: { network: 'mainnet' } });
     expect(r.config).toMatchObject({
       network: 'mainnet', deploymentNetwork: 'testnet-10', indexerUrl: '', nodeUrl: '', extraIndexerUrls: [], registryUrl: './registry/tokens.json', explorerUrl: '',
-      logoBlocklistUrl: '', quoteTokens: {}, home: 'landing',
+      logoBlocklistUrl: '', quoteTokens: {}, home: 'list',
     });
     expect(explorerBase(r.config)).toBe('https://kaspa.stream');
     expect(r.storedOverrides).toEqual([]);
@@ -478,7 +478,7 @@ describe('per-network servers (`networks`) and the default network by host name 
   it('a network without an entry falls back to the defaults (no indexer, the public node, the bundled registry)', () => {
     const { networks: _n, ...noMap } = launch;
     expect(resolveConfig({ file: noMap, host: 'kob-tn10.example' }).config).toMatchObject({
-      network: 'testnet-10', serverNetworks: ['mainnet'], indexerUrl: '', extraIndexerUrls: [], nodeUrl: '', registryUrl: './registry/tokens.json', explorerUrl: '', quoteTokens: {}, home: 'landing',
+      network: 'testnet-10', serverNetworks: ['mainnet'], indexerUrl: '', extraIndexerUrls: [], nodeUrl: '', registryUrl: './registry/tokens.json', explorerUrl: '', quoteTokens: {}, home: 'list',
     });
   });
 

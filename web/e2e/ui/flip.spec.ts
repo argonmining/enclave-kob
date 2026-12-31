@@ -290,7 +290,7 @@ test.describe('the ticket in an inverted market', () => {
 
 test.describe('USD reference token: <its ticker>/KAS by default, KAS/<its ticker> flipped', () => {
   const QUOTE = 'e7'.repeat(32);
-  // Home: auto, an operator's explicit landing screen (the default empty hash is the landing page).
+  // This operator selects an automatic home market.
   test.use({ appConfig: { quoteTokens: { [QUOTE]: 'USD' }, home: 'auto' } });
 
   /**
@@ -366,7 +366,7 @@ test.describe('USD reference token: <its ticker>/KAS by default, KAS/<its ticker
   });
 });
 
-// An operator's explicit config home (the default empty hash is the landing page: landing.spec.ts).
+// An operator can replace the default market list with a specific market.
 test.describe('home: auto', () => {
   test.use({ appConfig: { home: 'auto' } });
   test('the empty hash is a chart, the market list is at #/market', async ({ appPage: page, mock }) => {

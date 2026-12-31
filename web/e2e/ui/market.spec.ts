@@ -5,6 +5,16 @@
 import { expect, test, TEST_KEYS, closeBell, statusEntry } from '../fixtures';
 import { TESTID } from '../testids';
 import { clickConnectOption, disconnectWallet } from '../helpers/env';
+import { parseMirror, parsePrivateKeySigning, privateKeySigningAllowed } from '../../src/app/mirror';
+
+// Use the requested build options as the expectation, independent of what the browser renders.
+const keyAllowed = privateKeySigningAllowed(parseMirror(process.env.KOB_MIRROR), parsePrivateKeySigning(process.env.KOB_PRIVATE_KEY_SIGNING));
+
+async function expectExtensionOnly(page: import('@playwright/test').Page) {
+  await expect(page.getByTestId('wallet-key-mirror')).toContainText('Use a wallet extension');
+  await expect(page.getByTestId('signer-overlay')).toHaveCount(0);
+  await expect(page.getByTestId('signer-frame')).toHaveCount(0);
+}
 
 /**
  * The seeded token as the mock indexer reports it (prices: sompi per whole token, i.e. per 1e8 base
@@ -15,8 +25,7 @@ async function seeded(mock: import('../fixtures').MockClient) {
   return { id: tok.covenant_id, short: `${tok.covenant_id.slice(0, 4)}…${tok.covenant_id.slice(-4)}` };
 }
 
-// `/` is the landing page (config `home`, default `landing`: landing.spec.ts). The token list lives
-// at `#/market`.
+// The token list is always at `#/market` and is also the default home.
 test.describe('shell and token list', () => {
   test.use({ appPath: '/#/market' });
 
@@ -342,12 +351,17 @@ test.describe('token page', () => {
 
 test.describe('wallet', () => {
   test('connecting the wallet shows its address and network; disconnect returns to the connect button', async ({ appPage }) => {
-    const connect = appPage.getByTestId('wallet-connect');
+    const connect = appPage.getByTestId(keyAllowed ? 'wallet-connect' : TESTID.walletConnectKasware);
     await expect(connect).toBeVisible();
-    await connect.click(); // the pick: the installed extension and the private key
-    await expect(appPage.getByTestId('wallet-choose').getByRole('button')).toHaveText(['Connect KasWare', 'Private key']);
-    await expect(appPage.getByTestId(TESTID.walletConnectKaspire)).toHaveCount(0); // only the installed wallet is offered
-    await appPage.getByTestId(TESTID.walletConnectKasware).click();
+    await connect.click();
+    await expect(appPage.getByTestId(TESTID.walletConnectKaspire)).toHaveCount(0);
+    if (keyAllowed) {
+      await expect(appPage.getByTestId('wallet-choose').getByRole('button')).toHaveText(['Connect KasWare', 'Private key']);
+      await appPage.getByTestId(TESTID.walletConnectKasware).click();
+    } else {
+      await expect(appPage.getByTestId('wallet-choose')).toHaveCount(0);
+      await expect(appPage.getByTestId('signer-overlay')).toHaveCount(0);
+    }
     const addr = appPage.getByTestId(TESTID.walletAddress);
     await expect(addr).toBeVisible();
     await expect(addr).toHaveAttribute('data-value', TEST_KEYS.alice.testnetAddress);
@@ -363,7 +377,7 @@ test.describe('wallet', () => {
     await expect(appPage.getByTestId('wallet-connected')).toHaveAttribute('data-network', 'testnet-10');
     await expect(appPage.getByTestId('banner-network-mismatch')).toHaveCount(0);
     await disconnectWallet(appPage);
-    await expect(appPage.getByTestId('wallet-connect')).toBeVisible();
+    await expect(connect).toBeVisible();
   });
 
   test.describe('wallet on the wrong network', () => {
@@ -383,12 +397,13 @@ test.describe('wallet', () => {
 
   test.describe('no wallet installed', () => {
     test.use({ walletId: null });
-    test('the bar is ONE Connect button; with no extension it opens the private key entry at once: no menu, no "no wallet detected" step', async ({ appPage }) => {
+    test('Connect opens the configured wallet entry or explains the extension requirement', async ({ appPage }) => {
       const bar = appPage.getByTestId('wallet-connect-list');
       await expect(bar.getByRole('button')).toHaveText(['Connect']);
       await expect(appPage.getByTestId('wallet-install-hint')).toHaveCount(0);
       await expect(appPage.getByTestId(TESTID.walletConnectKasware)).toHaveCount(0);
       await bar.getByRole('button').click();
+      if (!keyAllowed) return expectExtensionOnly(appPage);
       await expect(appPage.getByTestId('signer-overlay')).toBeVisible();
       await expect(appPage.getByTestId('wallet-dialog')).toHaveCount(0);
       // The one line of caution is in the entry form.
@@ -397,11 +412,12 @@ test.describe('wallet', () => {
 
     test.describe('phone width', () => {
       test.use({ viewport: { width: 375, height: 800 } });
-      test('one "Connect" button goes straight to the private key entry: no sheet, no explanation of what is missing', async ({ appPage }) => {
+      test('Connect respects the signer setting on phones without a wallet', async ({ appPage }) => {
         const bar = appPage.getByTestId('wallet-connect-list');
         await expect(bar.getByRole('button')).toHaveText(['Connect']);
         await expect(appPage.getByTestId('wallet-install-hint')).toHaveCount(0);
         await bar.getByTestId('wallet-connect').click();
+        if (!keyAllowed) return expectExtensionOnly(appPage);
         await expect(appPage.getByTestId('signer-overlay')).toBeVisible();
         await expect(appPage.getByTestId('wallet-sheet')).toHaveCount(0);
         await expect(appPage.getByTestId('wallet-dialog')).toHaveCount(0);

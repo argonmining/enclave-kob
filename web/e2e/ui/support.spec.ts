@@ -8,7 +8,7 @@ import { expect, test, TEST_KEYS } from '../fixtures';
 /** The published donation address (web/src/ui/support/support-model.ts, README.md). */
 const SUPPORT_ADDRESS = 'kaspa:qq85cdj959gx33su28luhaymtq3yczx0jj40eufxwyxs77mk4vnpqd3m0nqqc';
 
-test.use({ autoOpen: false });
+test.use({ appConfig: { home: 'landing' }, autoOpen: false });
 
 const CORS = { 'access-control-allow-origin': '*', 'access-control-expose-headers': 'X-Next-Page-Before' };
 

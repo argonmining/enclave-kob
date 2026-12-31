@@ -42,7 +42,7 @@ function apply(t: Theme): void {
   const el = document.documentElement;
   el.dataset.theme = t;
   el.style.colorScheme = t;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t === 'dark' ? '#070707' : '#fafafa');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t === 'dark' ? '#080f14' : '#f4f7f8');
 }
 
 /**
