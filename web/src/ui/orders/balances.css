@@ -97,6 +97,10 @@
   .market-orders .pf-scope + .pf-rows { margin-left: 0; }
   .market-orders .pf-embed-actions { margin-left: auto; }
 }
+/* Allow for wider system fonts on the smallest phone panels. */
+@container pf (max-width: 320px) {
+  .market-orders .pf-scope .segmented button, .market-orders .pf-rows .segmented button { padding-inline: 5px; }
+}
 /* the empty state of a list is one compact line under the tabs, not a page */
 .mo-body .empty-state-compact, .portfolio-panel .empty-state-compact { padding: 10px 8px; }
 

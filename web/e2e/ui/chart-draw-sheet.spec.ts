@@ -2,7 +2,7 @@
 // button that opens a small sheet.
 // The intervals and Expand stay in the row.
 // Picking a tool closes the sheet and turns the tool on. Picking a colour keeps it open.
-// The legend is one line and its volume has a unit.
+// The narrow legend keeps the price row and volume on separate lines.
 // A mouse keeps the tools' row (chart-drawings.spec.ts). Mock stack, a touch context.
 import { expect, test } from '../fixtures';
 import { fund, openMarket } from '../helpers/env';
@@ -53,7 +53,7 @@ test('the tools are behind a Draw button; a tool picked in the sheet closes it a
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
 });
 
-test('the legend is one line and the volume has its unit', async ({ appPage: page, mock }) => {
+test('the narrow legend shows all four prices and volume with its unit', async ({ appPage: page, mock }) => {
   await mock.seedHistory({ hours: 48, trades: 600, seed: 7 });
   await fund(mock);
   await openMarket(page, mock);
@@ -62,9 +62,11 @@ test('the legend is one line and the volume has its unit', async ({ appPage: pag
   await expect(legend).toContainText('Vol');
   await expect(legend).toContainText('EXKCC');
   const lines = await legend.evaluate((el) => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)));
-  expect(lines, 'one line').toBe(1);
-  // The read-out is cut, never wrapped: it fits or ends in an ellipsis inside the legend.
-  expect(await page.locator('.chart-ohlc').evaluate((el) => el.getBoundingClientRect().right <= el.parentElement!.getBoundingClientRect().right + 1)).toBe(true);
+  expect(lines).toBe(2);
+  const ohlc = legend.locator('.chart-ohlc');
+  await expect(ohlc.locator('b')).toHaveCount(4);
+  expect(await legend.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  expect((await legend.locator('.chart-volume').boundingBox())!.y).toBeGreaterThan((await ohlc.boundingBox())!.y);
 });
 
 // A narrow chart panel with a MOUSE (a narrow desktop window) has the Draw button too: the full row

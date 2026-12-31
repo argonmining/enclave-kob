@@ -248,3 +248,64 @@
 
 /* a sell ladder: "Place as: One curve order / Separate orders" */
 .tk-place-as { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 4px 0; }
+
+/* Keep the ticket's primary actions visible and group each number with its unit. */
+.market-page .tk-siderow .segmented,
+.market-page .tk-siderow .segmented button,
+.market-page .tk-siderow .slide-ind { border-radius: 9px; }
+.market-page .tk-siderow .segmented button { min-height: 38px; font-weight: 630; }
+.market-page .tk-form { gap: 10px; }
+.market-page .tk-form .field > label, .market-page .tk-form .field-label-row > label {
+  font-weight: 550; font-size: .84rem; color: var(--muted);
+}
+.tk-types { display: flex; align-items: stretch; gap: 6px; }
+.tk-type, .tk-types:has(.tk-type) .picker-face {
+  min-width: 0; width: auto; flex: 1 1 0; min-height: 36px; padding: 4px 5px;
+  display: flex; justify-content: center; align-items: center; gap: 5px;
+  border: 1px solid var(--border); border-radius: 8px; background: var(--surface);
+  color: var(--muted); font: inherit; font-weight: 550; font-size: .88rem; cursor: pointer;
+}
+.tk-types:has(.tk-type) .picker-face-text { flex: 0 1 auto; }
+.tk-type:hover, .tk-types .picker-face:is(:hover,[aria-expanded='true']) { color: var(--text); background: var(--surface-2); }
+.tk-type:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.tk-type[aria-pressed='true'] {
+  color: var(--primary); background: color-mix(in srgb, var(--primary) 9%, var(--surface));
+  border-color: color-mix(in srgb, var(--primary) 50%, var(--surface));
+}
+.market-page .tk-scroll { --tk-unit-w: clamp(72px, 29%, 105px); }
+.market-page .tk-form .field > .row:has(> .tk-suffix) {
+  gap: 0; border-radius: 9px; background: var(--bg);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.market-page .tk-form .field > .row:has(> .tk-suffix):focus-within {
+  box-shadow: inset 0 0 0 1.5px var(--focus), 0 0 0 3px color-mix(in srgb, var(--focus) 10%, transparent);
+}
+.market-page .tk-form .field > .row:has(> .tk-suffix) .input {
+  background: transparent; border-color: transparent; min-height: 40px; font-weight: 560;
+  padding-inline: 9px; outline: none;
+}
+.market-page .tk-form .field > .row:has(> .tk-suffix) .input::placeholder {
+  color: var(--muted); font-weight: 400; font-size: .82rem;
+}
+.market-page .tk-form .field > .row:has(.input[aria-invalid='true']) { box-shadow: inset 0 0 0 1.5px var(--bad); }
+.market-page .tk-form .field > .row > .tk-suffix {
+  padding: 0 10px 0 7px; border-left: 1px solid var(--border);
+}
+.market-page .tk-suffix .tk-unit { font-size: .83rem; font-weight: 550; color: var(--muted); }
+.market-page .tk-slider-pt:not(:disabled):hover, .market-page .tk-slider-pt[aria-pressed='true']:not(:disabled) { color: var(--slider-fill); }
+.market-page .tk-slider-pt:disabled { opacity: .78; }
+.market-page .tk-advanced { padding: 8px 10px; border-radius: 8px; background: transparent; }
+.market-page .tk-advanced > summary { font-size: .88rem; font-weight: 540; color: var(--muted); }
+.market-page .tk-advanced > summary:hover, .market-page .tk-advanced[open] > summary { color: var(--text); }
+.market-page .tk-foot { padding-block: 9px 12px; gap: 7px; }
+.market-page .tk-total-label { font-weight: 550; }
+.market-page .tk-cost { font-size: 1.01rem; }
+.market-page .tk-foot .tk-place { border-radius: 9px; font-weight: 650; }
+@media (max-width: 759px), (pointer: coarse) {
+  .market-page .tk-form .input { font-size: 16px; }
+  .market-page .tk-type, .market-page .tk-types .picker-face { min-height: 40px; }
+}
+.tk-connect-total { font-size: .81rem; color: var(--muted); }
+.market-page .tk-foot .tk-place.btn-off {
+  background: var(--surface-2); border-color: var(--border); color: var(--text); opacity: 1;
+}

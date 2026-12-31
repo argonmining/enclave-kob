@@ -732,3 +732,10 @@ body:has(.market-page) .container { max-width: none; }
 .mkt-details-more { margin-top: 8px; }
 .mkt-details-more > summary { width: max-content; cursor: pointer; color: var(--muted); font-size: 0.9rem; }
 .mkt-details-more > .kv { margin-top: 6px; }
+
+/* Keep the active pair legible beside Flip, Favorites and the live status on small phones. */
+@media (max-width: 365px) {
+  .mkt-bar .pair-select { font-size: .92rem; gap: 2px; }
+  .mkt-bar .asset-select-face { padding-inline: 1px; gap: 1px; }
+  .mkt-bar { column-gap: 4px; }
+}

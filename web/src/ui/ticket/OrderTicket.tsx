@@ -689,6 +689,7 @@ export function OrderTicket(props: OrderTicketProps) {
   // An inverted market words the type where the native name or help speaks of buying or selling the
   // token.
   const typeKey = (id: OrderTypeId, part: 'name' | 'help'): string => (inverted && has(`ticket.type.${id}.${part}Inv`) ? `ticket.type.${id}.${part}Inv` : `ticket.type.${id}.${part}`);
+  const quickType = form.type === 'limit' || form.type === 'market';
   const typeName = t(typeKey(form.type, 'name'), { name });
   // An order or a slice worth less than DUST_LINE_SOMPI to a taker is not shown in the public KAS
   // book (dust-hint.ts). The help of what sets its size says so, and the "?" flashes once when the
@@ -1239,20 +1240,30 @@ export function OrderTicket(props: OrderTicketProps) {
               <Loading text={t('ticket.pending')} />
             </span>
           ) : null}
-          <Dropdown
-            id="order-type"
-            labelledBy="order-type-label"
-            value={form.type}
-            options={TYPE_GROUPS.map((g) => ({ group: t(`ticket.group.${g.group}`), options: g.types.map((id) => ({ value: id, label: t(typeKey(id, 'name'), { name }) })) }))}
-            onChange={(v) => onType(v as OrderTypeId)}
-            data-testid="order-type"
-          />
+          <div class="tk-types" role="group" aria-labelledby="order-type-label">
+            {quickType && (['limit', 'market'] as const).map((id) => (
+              <button type="button" key={id} class="tk-type" data-testid={`order-quick-${id}`}
+                aria-pressed={form.type === id} onClick={() => { if (form.type !== id) onType(id); }}>
+                {t(typeKey(id, 'name'), { name })}
+              </button>
+            ))}
+            <Dropdown
+              id="order-type"
+              labelledBy="order-type-label"
+              {...(quickType ? { triggerText: t('ticket.type.more') } : {})}
+              value={form.type}
+              options={TYPE_GROUPS.map((g) => ({ group: t(`ticket.group.${g.group}`), options: g.types.map((id) => ({ value: id, label: t(typeKey(id, 'name'), { name }) })) }))}
+              onChange={(v) => onType(v as OrderTypeId)}
+              data-testid="order-type"
+            />
+          </div>
           <div class="field-hint tk-help" title={typeHelp} data-testid="order-type-help">
             {typeHelp}
           </div>
         </div>
 
         <TicketFields
+          {...(form.type === 'limit' ? { placeholders: { price: t('ticket.limit.pricePrompt') } } : {})}
           form={form} ctx={ctx} ticker={ticker} ids={asCurve ? layout.main.filter((id) => id !== 'lifetime' && id !== 'lifetimeAt') : layout.main} errors={errs} onChange={onChange} {...(form.type === 'market' ? { marketPrice: true } : {})} onMax={enabled && env ? onMax : undefined} {...(available ? { available } : {})} {...(available && form.side === 'sell' && unusable ? { unusable: { text: t('ticket.unusable', { amount: formatUnits(unusable.amount, token.decimals, { group: ',' }), ticker }), reason: t(`ticket.unusable.${unusable.reason}`) } } : {})} slider={slider}
           {...(inverted ? { flip } : {})} {...(quote ? { quoteTicker, lowTips } : {})} {...(dustHelp && (form.type === 'twap' || form.type === 'dca') ? { helpExtra: { sliceAmount: dustHelp } } : {})}
         />
@@ -1372,7 +1383,9 @@ export function OrderTicket(props: OrderTicketProps) {
         <span class="tk-total-label" {...(curveCost !== undefined ? { title: t('ticket.toPlaceHint') } : {})}>{t(curveCost !== undefined ? 'ticket.toPlace' : 'ticket.total')}</span>
         <div class="tk-cost" {...(footText.unit ? {} : { 'data-empty': '1' })} aria-label={t(curveCost !== undefined ? 'ticket.toPlaceHint' : 'ticket.cost.aria')} data-testid="order-cost-preview" title={footText.text === t('ticket.cost.dash') ? undefined : `${footText.text} ${footText.unit}`.trim()}>
           {footText.usd ? <span class="tk-line-usd" title={footText.usd.title || undefined} data-testid="order-cost-usd">{footText.usd.text}</span> : null}
-          <span class="tk-line-text" key={footText.text}>{footText.text}</span>{footText.unit ? ' ' : null}
+          {!wallet.info && footText.text === t('ticket.cost.dash') ? (
+            <span class="tk-connect-total">{t('ticket.totalConnect')}</span>
+          ) : <span class="tk-line-text" key={footText.text}>{footText.text}</span>}{footText.unit ? ' ' : null}
           <span class="tk-line-unit">{footText.unit}</span>
         </div>
       </div>

@@ -24,11 +24,8 @@
 //   colour button stays outside the scroller so its palette is not clipped.
 // - On a touch screen (`pointer: coarse`) the drawing tools and the colours sit behind one "Draw"
 //   button that opens a small sheet. The intervals and Expand stay in the row.
-// - The legend is a row of its own above the plot, never over it. It shows the OHLC read-out with
-//   the volume and its unit (the unit of the price is in the DOM, not drawn). Its height never depends on the live
-//   values. The read-out is one line with an ellipsis. The price unit is not drawn at any width (it
-//   stays in the DOM): the market bar names it once for the page. A row that grew and shrank with every tick would
-//   move everything below it.
+// - The legend reserves one line on desktop and two in a narrow panel, with volume and mid
+//   beneath the four prices. Updates never move the chart. The market bar names the price unit.
 // - Prices are shown with the market's display decimals (the kit's price rule), on the axis, the
 //   crosshair and the legend alike.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
@@ -49,6 +46,8 @@ import { flippedChartSeries } from './orientation';
 import { ratioCandles, ratioSeries, usdText } from './usd-model';
 import { pairRatioCandles } from './pair-market';
 import { setChartExpanded, useChartExpanded } from './chart-expand';
+import { recentWindow, zoomWindow } from './chart-window';
+import './chart-controls.css';
 import { crosshairLabel, tickLabel } from './chart-time';
 import { type KascovWhy, laidOnBars, lineData, overlayPriceText, pairPoints, tokenPoints } from './kascov-overlay';
 import { useKascovCandles } from './use-kascov-candles';
@@ -233,7 +232,7 @@ interface Series {
 }
 const NO_SERIES: Series = { bars: [], volumes: [], text: () => null };
 
-interface Legend { o: string; h: string; l: string; c: string; v: string; /** the whole volume, for its title */ vExact: string; up: boolean; /** the kascov price at this bar, when the line is on and has one */ k: string | null; /** the book's mid at this bar (mid-line.ts) */ m: string | null }
+interface Legend { time: number; o: string; h: string; l: string; c: string; v: string; /** the whole volume, for its title */ vExact: string; up: boolean; /** the kascov price at this bar, when the line is on and has one */ k: string | null; /** the book's mid at this bar (mid-line.ts) */ m: string | null }
 
 /**
  * The price panel. It has an interval switch (1m, 5m, 1h, 1d, remembered), candles with the
@@ -387,7 +386,7 @@ export function PriceChart(props: PriceChartProps) {
     if (!x || !b) return null;
     const vol = series.volumes[i]?.value ?? 0;
     const k = overlayValues?.[i];
-    return { ...x, v: compactText(vol), vExact: vol.toLocaleString(localeOf(), { maximumFractionDigits: 8 }), up: b.close >= b.open, k: k ? overlayPriceText(k) : null, m: midOn ? (mid?.text(i) ?? null) : null };
+    return { ...x, time: b.time, v: compactText(vol), vExact: vol.toLocaleString(localeOf(), { maximumFractionDigits: 8 }), up: b.close >= b.open, k: k ? overlayPriceText(k) : null, m: midOn ? (mid?.text(i) ?? null) : null };
   };
 
   // Create the chart once the library is there and the panel has something to draw.
@@ -401,10 +400,13 @@ export function PriceChart(props: PriceChartProps) {
         const chart = lw.createChart(boxRef.current, {
           autoSize: true,
           layout: { background: { type: lw.ColorType.Solid, color: pal.bg }, textColor: pal.text, fontFamily: pal.font, fontSize: 11, attributionLogo: true },
-          grid: { vertLines: { color: pal.grid }, horzLines: { color: pal.grid } },
+          grid: { vertLines: { color: pal.grid, style: lw.LineStyle.Dotted }, horzLines: { color: pal.grid } },
           rightPriceScale: { borderColor: pal.border, scaleMargins: { top: 0.08, bottom: 0.26 } },
           timeScale: { borderColor: pal.border, timeVisible: true, secondsVisible: false, rightOffset: 4, barSpacing: 7 },
-          crosshair: { mode: lw.CrosshairMode.Normal },
+          crosshair: {
+            mode: lw.CrosshairMode.Normal,
+            vertLine: { style: lw.LineStyle.Dashed }, horzLine: { style: lw.LineStyle.Dashed },
+          },
         });
         // The optional kascov line goes in first. A series added later is drawn over it, so KOB's
         // candles and volume are always in front. It never takes part in the price scale's
@@ -454,6 +456,24 @@ export function PriceChart(props: PriceChartProps) {
     [],
   );
 
+  const changeView = (action: 'in' | 'out' | 'reset') => {
+    const chart = chartRef.current?.chart;
+    const count = series.bars.length;
+    if (!chart || !count) return;
+    const axis = chart.timeScale();
+    const range = axis.getVisibleLogicalRange();
+    if (action === 'reset' || !range) {
+      setLegend(null);
+      chart.priceScale('right').applyOptions({ autoScale: true });
+      // Axis labels settle after the first draw and change width as the price scale moves.
+      // Use the stable container width with a fixed allowance for the scale on every reset.
+      const width = boxRef.current ? boxRef.current.clientWidth - 64 : axis.width();
+      axis.setVisibleLogicalRange(recentWindow(count, width));
+    } else {
+      axis.setVisibleLogicalRange(zoomWindow(range, count, action));
+    }
+  };
+
   // Data, formats and colours.
   useEffect(() => {
     const c = chartRef.current;
@@ -471,6 +491,10 @@ export function PriceChart(props: PriceChartProps) {
     };
     c.chart.applyOptions({
       layout: { background: { color: pal.bg }, textColor: pal.text },
+      crosshair: {
+        vertLine: { color: alpha(pal.text, 0.65), labelBackgroundColor: pal.text },
+        horzLine: { color: alpha(pal.text, 0.65), labelBackgroundColor: pal.text },
+      },
       grid: { vertLines: { color: pal.grid }, horzLines: { color: pal.grid } },
       rightPriceScale: { borderColor: pal.border },
       // The axis reads dates on day-level ticks and 24-hour times on intraday ones (chart-time.ts).
@@ -495,11 +519,11 @@ export function PriceChart(props: PriceChartProps) {
     const vols: HistogramData<Time>[] = series.volumes.map((v) => ({ time: v.time as UTCTimestamp, value: v.value, color: alpha(v.up ? pal.up : pal.down, 0.45) }));
     c.candles.setData(bars);
     c.volume.setData(vols);
-    // A new interval or token starts at the newest ~120 bars. A live refresh keeps the user's zoom.
+    // Start at a readable density. A live refresh keeps the user's zoom.
     const key = `${token}:${usdKey}:${interval}:${inverted ? 'i' : 'n'}`;
     if (fitKey.current !== key && bars.length) {
       fitKey.current = key;
-      c.chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, bars.length - 120), to: bars.length + 3 });
+      changeView('reset');
     }
     c.drawings.refresh();
   }, [libReady, series, props.dp, theme, interval, token, inverted]);
@@ -665,6 +689,7 @@ export function PriceChart(props: PriceChartProps) {
   };
 
   const shown = legend ?? legendOf.current(series.bars.length - 1);
+  const candleTime = useMemo(() => shown ? crosshairLabel(shown.time, interval, localeOf()) : '', [shown?.time, interval]);
   // The volume's unit is the token. A flipped market's volume bars are KAS. A pair chart's volume
   // is in its base token.
   const volUnit = inverted ? 'KAS' : props.ticker;
@@ -812,16 +837,18 @@ export function PriceChart(props: PriceChartProps) {
           </div>
         </div>
       </div>
-      <div class="chart-legend" data-testid="chart-legend">
+      <div class="chart-legend" data-testid="chart-legend" data-compact={panelWidth < 540 ? '1' : '0'}>
         {state === 'ready' && shown ? (
-          <span class="chart-ohlc">
-            <span class={shown.up ? 'tone-up' : 'tone-down'}>{t('market.chart.o')}<b>{shown.o}</b></span>
-            <span class={shown.up ? 'tone-up' : 'tone-down'}>{t('market.chart.h')}<b>{shown.h}</b></span>
-            <span class={shown.up ? 'tone-up' : 'tone-down'}>{t('market.chart.l')}<b>{shown.l}</b></span>
-            <span class={shown.up ? 'tone-up' : 'tone-down'}>{t('market.chart.c')}<b>{shown.c}</b></span>
-            <span title={`${shown.vExact} ${volUnit}`}>{t('market.chart.v')}<b>{shown.v}</b><span class="chart-vol-unit">{volUnit}</span></span>
+          <>
+            <span class="chart-ohlc">
+              <span class={shown.up ? 'tone-up' : 'tone-down'}>{t('market.chart.o')}<b>{shown.o}</b></span>
+              <span class={shown.up ? 'tone-up' : 'tone-down'}>{t('market.chart.h')}<b>{shown.h}</b></span>
+              <span class={shown.up ? 'tone-up' : 'tone-down'}>{t('market.chart.l')}<b>{shown.l}</b></span>
+              <span class={shown.up ? 'tone-up' : 'tone-down'}>{t('market.chart.c')}<b>{shown.c}</b></span>
+            </span>
+            <span class="chart-volume" title={`${shown.vExact} ${volUnit}`}>{t('market.chart.v')}<b>{shown.v}</b><span class="chart-vol-unit">{volUnit}</span></span>
             {shown.m ? <span data-testid="chart-mid">{t('market.chart.mid')}<b>{shown.m}</b></span> : null}
-          </span>
+          </>
         ) : null}
         {/* the optional third-party price: muted, with what it is in its tooltip; "unavailable" when kascov did not answer, and nothing else breaks */}
         {state === 'ready' && kascovShown && (kascovLine.status === 'unavailable' || shown?.k) ? (
@@ -867,6 +894,25 @@ export function PriceChart(props: PriceChartProps) {
             <span>{t(state === 'empty' ? 'market.chart.empty' : state === 'unsupported' ? 'market.chart.unsupported' : 'market.chart.off')}</span>
           </div>
         ) : null}
+      </div>
+      <div class="chart-foot">
+        <span class="chart-date" data-testid="chart-date">
+          {ready && candleTime ? <>
+            <svg aria-hidden="true" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8" /><path d="M10 5v5l3 2" /></svg>
+            {candleTime} {interval === '1d' ? 'UTC' : t('market.chart.local')}
+          </> : null}
+        </span>
+        <div role="group" aria-label={t('market.chart.viewport')} class="chart-zoom">
+          {(['out', 'in', 'reset'] as const).map((action) => (
+            <button type="button" key={action} disabled={!ready} aria-label={t(`market.chart.zoom.${action}`)}
+              title={t(`market.chart.zoom.${action}`)} onClick={() => changeView(action)} data-testid={`chart-zoom-${action}`}>
+              <svg aria-hidden="true" viewBox="0 0 20 20">
+                <path d={action === 'reset' ? 'M3 4v5h5M3.5 8a7 7 0 1 1 .7 6' : action === 'in' ? 'M4 10h12M10 4v12' : 'M4 10h12'} />
+              </svg>
+              {action === 'reset' ? <span>{t('market.chart.reset')}</span> : null}
+            </button>
+          ))}
+        </div>
       </div>
     </div>
   );

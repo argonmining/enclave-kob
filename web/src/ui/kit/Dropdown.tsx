@@ -80,6 +80,8 @@ export function usePickerPanel(face: RefObject<HTMLElement>, panel: RefObject<HT
 }
 
 export interface DropdownProps {
+  /** Optional trigger text when the current selection is already visible beside it. */
+  triggerText?: string;
   value: string;
   /** Options, and groups of options, in the order they are shown. */
   options: readonly DropdownEntry[];
@@ -201,7 +203,7 @@ export function Dropdown(props: DropdownProps) {
         onKeyDown={onKey}
       >
         {/* keyed: a page translator rewrites a text node in place, so a new text is a new element (Field.tsx) */}
-        <span key={text} class="picker-face-text">{text}</span>
+        <span key={props.triggerText ?? text} class="picker-face-text">{props.triggerText ?? text}</span>
         <i class="picker-caret" aria-hidden="true">{'▾'}</i>
       </button>
       {open

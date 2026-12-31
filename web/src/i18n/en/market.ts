@@ -316,6 +316,12 @@ export default {
   'market.stats.trades': '24h trades',
 
   'market.chart.title': 'Price',
+  'market.chart.local': 'local',
+  'market.chart.viewport': 'Chart view',
+  'market.chart.zoom.in': 'Zoom in',
+  'market.chart.zoom.out': 'Zoom out',
+  'market.chart.zoom.reset': 'Reset view to the latest candles',
+  'market.chart.reset': 'Reset',
   'market.chart.interval': 'Candle interval',
   'market.chart.expand': 'Expand chart',
   'market.chart.restore': 'Restore',

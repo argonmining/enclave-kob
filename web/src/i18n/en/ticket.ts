@@ -4,6 +4,7 @@ export default {
   'ticket.title': 'Order ticket',
   'ticket.side': 'Buy or sell',
   'ticket.pending': 'Calculating...',
+  'ticket.totalConnect': 'Available after connecting',
   'ticket.total': 'Total',
   'ticket.toPlace': 'To place',
   'ticket.toPlaceHint': 'KAS on the curve order and its tokens (returned when it sells out or is cancelled) plus the network fee',
@@ -124,6 +125,8 @@ export default {
   'ticket.congestion': 'Blocks are contended. KOB transactions are ranked by their storage mass, which the normal fee does not cover, so this one may wait. The priority fee is in Settings.',
   'ticket.untradable.hint': 'Balances and orders stay visible. Trading needs a token program this build supports.',
 
+  'ticket.type.more': 'More',
+  'ticket.limit.pricePrompt': 'Type or pick from book',
   'ticket.type.label': 'Order type',
   'ticket.group.basic': 'Basic',
   'ticket.group.trigger': 'Trigger (stop, take-profit)',
