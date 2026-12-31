@@ -1240,7 +1240,7 @@ export function OrderTicket(props: OrderTicketProps) {
               <Loading text={t('ticket.pending')} />
             </span>
           ) : null}
-          <div class="tk-types" role="group" aria-labelledby="order-type-label">
+          <div class="tk-types">
             {quickType && (['limit', 'market'] as const).map((id) => (
               <button type="button" key={id} class="tk-type" data-testid={`order-quick-${id}`}
                 aria-pressed={form.type === id} onClick={() => { if (form.type !== id) onType(id); }}>

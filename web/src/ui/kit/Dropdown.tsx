@@ -180,7 +180,10 @@ export function Dropdown(props: DropdownProps) {
   });
 
   // The name is the label and the value, which is what a screen reader says for a native control.
-  const name = props.labelledBy ? { 'aria-labelledby': `${props.labelledBy} ${id}` } : { 'aria-label': `${props.label ?? ''}: ${text}` };
+  // The self-reference must read the value even if the visible trigger says "More".
+  const name = props.labelledBy
+    ? { 'aria-labelledby': `${props.labelledBy} ${id}`, 'aria-label': text }
+    : { 'aria-label': `${props.label ?? ''}: ${text}` };
   const listName = props.labelledBy ? { 'aria-labelledby': props.labelledBy } : { 'aria-label': props.label };
   return (
     <>

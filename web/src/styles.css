@@ -3,6 +3,8 @@
    on light); buy / sell keep their own colours, a shade darker on light so that every text passes WCAG AA on the warmer surfaces.
    No framework. Mobile first: 16 px gutters, no horizontal page scroll (wide tables scroll inside their own wrapper). */
 
+@import "./ui/kit/controls.css";
+
 :root {
   color-scheme: light dark;
   /* motion: quick and restrained (a pro trading UI); only transform, opacity and colours move (never a box in the flow). The one ease and three durations: a hover, a press, an opening panel */

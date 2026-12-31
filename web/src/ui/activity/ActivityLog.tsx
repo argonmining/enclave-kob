@@ -371,7 +371,13 @@ function ActivityLogView(props: ActivityLogProps) {
           <path d="M4.5 20.5a7.5 7.5 0 0 1 15 0" />
         </svg>
       </button>
-      <Popover label={t('activity.vis.label')} trigger={<span class="act-vis">{t('activity.vis')} ▾</span>} triggerClass="act-vis-btn" triggerAttrs={{ 'data-testid': 'activity-vis' }} panelTestId="activity-vis-panel">
+      <Popover
+        label={t('activity.vis.label')}
+        trigger={<span class="act-vis">{t('activity.vis')} <i class="picker-caret" aria-hidden="true">{'▾'}</i></span>}
+        triggerClass="act-vis-btn"
+        triggerAttrs={{ 'data-testid': 'activity-vis' }}
+        panelTestId="activity-vis-panel"
+      >
         <div class="act-vis-panel">
           <h4>{t('activity.vis.kinds')}</h4>
           {AVAILABLE_KINDS.map((k) => (
