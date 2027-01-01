@@ -30,6 +30,28 @@ the old refund position `outputs - 1 - input`. Replay and archive checks require
 the revealed script matches the recorded outpoint. The order keeps its retired hash
 and remains cancel-only. Other unsupported reveals still prevent publication.
 
+For a network-connected publisher, add `--check-settled --rpc-url <node>` to
+`publish-history`. Use a stopped copy old enough to meet `settle_depth_daa`. The
+node must be synced, know the cursor above pruning and confirm it is on the
+selected chain. The snapshot must still have that cursor. This reduces the risk of
+a stale release. Bootstrap always checks chain membership again.
+
+Optionally add `--verify-replay` to rebuild a temporary database before signing.
+Allow space for a second database and SQLite sorts on a filesystem with hard links.
+The check compares order terms, state, outputs, events, token holdings and captured
+declaration identities in stable order. It excludes local row numbers, the block
+window, pending preparations and supplemental proofs. A match does not establish
+that all historical blocks were captured.
+
+Files larger than 16 MiB are served as numbered parts, such as
+`index.sqlite3.part-00000000`. The signed manifest commits to the BLAKE3 digest of
+each part in order and to the digest and size of the reassembled file. Keep the
+names and directory structure. Allow temporary space for the largest file to be
+split. A reader retries a short or corrupt part across the configured mirrors,
+up to two passes, without downloading earlier parts again. The partial download is
+discarded if the command exits. Existing single-file releases are still readable.
+Older readers reject a manifest with parts.
+
 Publish only the resulting directory. Serve it as static files over HTTPS with Content-Length,
 no redirects or transfer encoding. Peers can copy and serve those files independently. No
 service starts automatically. Distribute the printed public key, first log start hash and

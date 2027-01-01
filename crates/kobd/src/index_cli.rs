@@ -6,6 +6,7 @@
 //!   import-orders, rebase.
 //! - The token-logo reports, `kobd logo-reports <command>`.
 
+mod declarations;
 mod history;
 
 use crate::config::NodeConfig;
@@ -216,8 +217,25 @@ fn migrate_about() -> &'static str {
 /// The tools of `kobd db`.
 #[derive(Subcommand)]
 pub enum DbSub {
+    /// Fetch missing KCC-23 launch proofs for known tokens on a stopped indexer.
+    FetchDeclarations {
+        /// HTTPS origin of an indexer. No publisher key is needed.
+        #[arg(long)]
+        peer: String,
+        /// A locally observed covenant ID. Repeat for more tokens.
+        #[arg(long, required = true, value_parser = crate::hex::Hash32::parse)]
+        token: Vec<crate::hex::Hash32>,
+    },
     /// Make a signed snapshot from a stopped indexer copy, for distribution to peers.
-    PublishHistory(history::Publish),
+    PublishHistory {
+        #[command(flatten)]
+        node: NodeOpts,
+        /// Ask the configured node to confirm the cursor is on chain and settled before signing.
+        #[arg(long)]
+        check_settled: bool,
+        #[command(flatten)]
+        archive: history::Publish,
+    },
     /// Verify a signed peer snapshot in a new directory and check the node can continue it.
     Bootstrap {
         #[command(flatten)]
@@ -641,7 +659,10 @@ pub async fn follow_and_serve(opts: IndexOpts) -> Result<()> {
 /// Runs a tool of `kobd db`.
 pub async fn run_db(a: DbArgs) -> Result<()> {
     let node = match &a.sub {
-        DbSub::Bootstrap { node, .. } | DbSub::ImportOrders { node, .. } | DbSub::Rebase { node, .. } => Some(node),
+        DbSub::PublishHistory { node, .. }
+        | DbSub::Bootstrap { node, .. }
+        | DbSub::ImportOrders { node, .. }
+        | DbSub::Rebase { node, .. } => Some(node),
         _ => None,
     };
     let opts = IndexOpts::of_store(&a.store, node);
@@ -651,7 +672,12 @@ pub async fn run_db(a: DbArgs) -> Result<()> {
     let cfg = build_config(&opts)?;
     match a.sub {
         DbSub::Info { .. } => unreachable!("answered above"),
-        DbSub::PublishHistory(args) => history::publish(&cfg, &args)?,
+        DbSub::FetchDeclarations { peer, token } => declarations::run(&cfg, &peer, token)?,
+
+        DbSub::PublishHistory { archive, check_settled, .. } => {
+            let checked = if check_settled { Some(history::verify::settled(&cfg, node_client(&cfg).as_ref()).await?) } else { None };
+            history::publish(&cfg, &archive, checked)?;
+        }
         DbSub::Bootstrap { archive, .. } => {
             if a.store.data_dir.is_none() {
                 return Err(anyhow!("bootstrap requires an explicit new --data-dir"));
