@@ -4,7 +4,7 @@
 use crate::config::IndexerConfig;
 use crate::hex::Hash32;
 use crate::indexer::{
-    db, ingest, load_tokens,
+    db, ingest, kcc23, load_tokens,
     lock::WriterLock,
     recordlog::{self, LogOp},
 };
@@ -15,6 +15,7 @@ use anyhow::{ensure, Context, Result};
 use clap::Args;
 use secp256k1::{schnorr::Signature, Keypair, Message, XOnlyPublicKey, SECP256K1};
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use std::fs::{self, File};
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
@@ -31,6 +32,9 @@ pub struct Publish {
     /// New output directory. Publish only this directory.
     #[arg(long)]
     out: PathBuf,
+    /// Optional local inventory.json and proofs/ directory for historical KCC-23 metadata.
+    #[arg(long)]
+    metadata_dir: Option<PathBuf>,
     /// Dedicated offline archive key file (32 random bytes, owner only).
     #[arg(long)]
     signing_key: PathBuf,
@@ -181,12 +185,64 @@ struct Coverage {
     kcc20: u64,
     kcc20_with_declaration: u64,
     declarations: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    metadata: Option<u64>,
     digest: Hash32,
+}
+
+// Only the staged copy receives these proofs. They are never chain events or token registrations.
+fn add_metadata(root: &Path, network: &str, dir: &Path) -> Result<()> {
+    #[derive(Deserialize)]
+    struct Inventory {
+        network: String,
+        proofs: Vec<Reference>,
+    }
+    #[derive(Deserialize)]
+    struct Reference {
+        covenant_id: Hash32,
+        preparation_txid: Hash32,
+        genesis_txid: Hash32,
+        sha256: Hash32,
+    }
+    fn read(path: &Path, cap: u64) -> Result<Vec<u8>> {
+        ensure!(path.symlink_metadata()?.is_file(), "expected regular metadata file");
+        let mut bytes = Vec::new();
+        File::open(path)?.take(cap + 1).read_to_end(&mut bytes)?;
+        ensure!(bytes.len() as u64 <= cap, "metadata file exceeds limit");
+        Ok(bytes)
+    }
+    let inventory: Inventory = serde_json::from_slice(&read(&dir.join("inventory.json"), MAX_MANIFEST)?)?;
+    ensure!(inventory.network == network && !inventory.proofs.is_empty(), "wrong network or empty metadata inventory");
+    let mut c = rusqlite::Connection::open(root.join(DB))?;
+    let tx = c.transaction()?;
+    let mut seen = std::collections::HashSet::new();
+    let mut remaining = 64 << 20;
+    for item in inventory.proofs {
+        let id = item.covenant_id;
+        ensure!(seen.insert(id), "duplicate metadata for {id}");
+        let bytes = read(&dir.join("proofs").join(format!("{id}.json")), std::cmp::min(remaining, 1 << 20))?;
+        remaining -= bytes.len() as u64;
+        ensure!(Sha256::digest(&bytes)[..] == item.sha256.0, "metadata checksum mismatch for {id}");
+        let proof: kob_protocol::kcc23::LaunchProof = serde_json::from_slice(&bytes)?;
+        let v = proof.verify().map_err(anyhow::Error::msg)?;
+        ensure!(
+            v.covenant_id == id.0 && v.preparation_txid == item.preparation_txid.0 && v.genesis_txid == item.genesis_txid.0,
+            "metadata identity mismatch for {id}"
+        );
+        let json = serde_json::to_string(&proof)?;
+        if let Some(old) = kcc23::metadata_proof(&tx, &id)? {
+            ensure!(old == json, "conflicting declaration for {id}");
+        } else {
+            db::meta_set(&tx, &kcc23::metadata_key(&id), &json)?;
+        }
+    }
+    tx.commit()?;
+    Ok(())
 }
 
 fn coverage(c: &rusqlite::Connection) -> Result<Coverage> {
     let mut hash = blake3::Hasher::new_derive_key("KOB observed token history v1");
-    let mut counts = Coverage { kcc20: 0, kcc20_with_declaration: 0, declarations: 0, digest: Hash32::default() };
+    let mut counts = Coverage { kcc20: 0, kcc20_with_declaration: 0, declarations: 0, metadata: None, digest: Hash32::default() };
     let mut q = c.prepare(
         "SELECT DISTINCT i.h, d.covenant_id IS NOT NULL FROM token_holdings h
         JOIN ids i ON i.id=h.token_id LEFT JOIN kcc23_declarations d ON d.covenant_id=i.h
@@ -213,6 +269,17 @@ fn coverage(c: &rusqlite::Connection) -> Result<Coverage> {
         );
         hash.update(b"D").update(id.as_bytes()).update(&v.preparation_txid).update(&v.genesis_txid);
         counts.declarations += 1;
+    }
+    // Verify the supplemental records on both publication and restore, independently of the
+    // database checksum. The separate count keeps the observed history comparable.
+    let mut q = c.prepare("SELECT k,v FROM meta WHERE k GLOB 'kcc23:*' ORDER BY k")?;
+    let mut rows = q.query([])?;
+    while let Some(row) = rows.next()? {
+        let proof: kob_protocol::kcc23::LaunchProof = serde_json::from_str(&row.get::<_, String>(1)?)?;
+        let v = proof.verify().map_err(anyhow::Error::msg)?;
+        ensure!(kcc23::metadata_key(&Hash32(v.covenant_id)) == row.get::<_, String>(0)?, "metadata key mismatch");
+        hash.update(b"M").update(&v.covenant_id).update(&v.preparation_txid).update(&v.genesis_txid);
+        *counts.metadata.get_or_insert(0) += 1;
     }
     counts.digest = Hash32(*hash.finalize().as_bytes());
     Ok(counts)
@@ -290,6 +357,9 @@ pub(super) fn publish(cfg: &IndexerConfig, args: &Publish) -> Result<()> {
             fs::copy(p, &dest)?;
             paths.push(dest);
         }
+    }
+    if let Some(dir) = &args.metadata_dir {
+        add_metadata(root, &cfg.network, dir)?;
     }
     let checkpoint = inspect(root, &cfg.network)?;
     let files = paths.iter().map(|p| entry(p, p.file_name().unwrap().to_string_lossy().into_owned())).collect::<Result<Vec<_>>>()?;

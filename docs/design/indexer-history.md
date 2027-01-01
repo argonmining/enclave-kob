@@ -32,6 +32,34 @@ The default lifetime is six hours, adjustable with `--lifetime` in seconds up to
 Keep all segments from the announced start on independent hosts and refresh the snapshot
 before expiry or loss of overlap. Test restores regularly.
 
+### Optional historical metadata
+
+Add `--metadata-dir ./catalog` to `publish-history` to supply missing KCC-23 launch proofs.
+The directory contains `inventory.json` and `proofs/<covenant_id>.json` in
+[`kob-kcc23-proof/1` format](../spec/token-metadata.md). The inventory names the network
+and the expected IDs from accepted transactions. Use lowercase hex and hash the exact file bytes.
+
+```json
+{
+  "network": "mainnet",
+  "proofs": [
+    { "covenant_id": "<id>", "preparation_txid": "<txid>", "genesis_txid": "<txid>", "sha256": "<digest>" }
+  ]
+}
+```
+
+Check acceptance on the intended network before publication. A proof binds the declaration
+to a covenant ID but cannot establish acceptance, network or complete coverage. The publisher
+checks the inventory, recomputes all three IDs and adds missing proofs to the staged database
+only. Limits are 4 MiB for the inventory, 1 MiB per proof and 64 MiB of input proofs in total.
+The signed checkpoint counts supplemental proofs separately in `tokens.metadata`. Restore
+rechecks them. A subsequent snapshot retains them. A record-log rebuild alone loses them.
+
+The declaration endpoint and market views can use these proofs, including declared decimals.
+Captured declarations take precedence. The supplement creates no holdings, orders, registrations
+or lock records. It has no role in listing decisions. Check displayed scales against existing
+orders before serving traffic. Keep the inventory for the next publication after a rebuild.
+
 ## Join
 
 Choose a new directory under an existing private parent. Use up to 16 explicit peers.
