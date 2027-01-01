@@ -196,6 +196,8 @@ fn load_order(conn: &Connection, cov: &Hash32) -> DbResult<Option<OrderRow>> {
 struct UtxoRow {
     covenant_id: Hash32,
     value: i64,
+    /// Whether the store knows the state of this output.
+    proven: bool,
 }
 
 /// The `reason` of the closing event of an order spent on a user lane (R9-K).
@@ -203,9 +205,58 @@ pub const LANE_END_REASON: &str = "spent_on_other_lane";
 
 fn load_order_utxo(conn: &Connection, txid: &Hash32, idx: u32) -> DbResult<Option<UtxoRow>> {
     Ok(conn
-        .prepare_cached("SELECT o.covenant_id, u.value FROM order_utxos u JOIN orders o ON o.id = u.order_id WHERE u.txid = ?1 AND u.idx = ?2 AND u.spent_block IS NULL")?
-        .query_row(params![&txid.0[..], idx], |r| Ok(UtxoRow { covenant_id: hash_at(r, 0)?, value: r.get(1)? }))
+        .prepare_cached("SELECT o.covenant_id, u.value, u.state IS NOT NULL FROM order_utxos u JOIN orders o ON o.id = u.order_id WHERE u.txid = ?1 AND u.idx = ?2 AND u.spent_block IS NULL")?
+        .query_row(params![&txid.0[..], idx], |r| Ok(UtxoRow { covenant_id: hash_at(r, 0)?, value: r.get(1)?, proven: r.get(2)? }))
         .optional()?)
+}
+
+/// Whether the maker's cancel continued the order with an output that proves no state of it: a `cancel` event that did not
+/// close it.
+///
+/// A `cancel` constrains no output, so the script behind the order's id can be that of any state from there on: of another
+/// token, scale or amount.
+fn left_unproven(conn: &Connection, cov: &Hash32) -> DbResult<bool> {
+    Ok(conn.prepare_cached(LEFT_UNPROVEN_SQL)?.exists([&cov.0[..]])?)
+}
+
+/// Whether `st` is of the template, the maker, the tokens and the terms in the store's row of the order `cov`, which the
+/// books show.
+///
+/// Every entry but `cancel` keeps them, so a state with others is one that a maker's cancel put behind the id. The price of
+/// a curve is not compared: its fills move it.
+fn has_stored_terms(conn: &Connection, cov: &Hash32, st: &AnyState) -> DbResult<bool> {
+    let t = model::terms_of(st);
+    let blob = |h: [u8; 32]| h.to_vec();
+    let price = t.price.filter(|_| st.template_id() != TemplateId::KobCurveAsk);
+    let reserve = match st {
+        AnyState::KobBid(b) | AnyState::KobBidKron(b) => Some(b.reserve),
+        _ => None,
+    };
+    Ok(conn
+        .prepare_cached(
+            "SELECT 1 FROM orders o JOIN ids mk ON mk.id = o.maker_id JOIN ids tk ON tk.id = o.token_id \
+             JOIN ids k ON k.id = o.template_id LEFT JOIN ids tp ON tp.id = o.token_tpl_id LEFT JOIN ids ex ON ex.id = o.ext_id LEFT JOIN ids qt ON qt.id = o.quote_id \
+             WHERE o.covenant_id = ?1 AND mk.h = ?2 AND (?3 IS NULL OR tk.h = ?3) AND tp.h IS ?4 AND (?5 IS NULL OR ex.h IS NULL OR ex.h = ?5) \
+             AND qt.h IS ?6 AND o.scale = ?7 AND o.min_fill = ?8 AND (?9 IS NULL OR o.price IS NULL OR o.price = ?9) AND o.tip = ?10 \
+             AND o.tif IS ?11 AND o.expiry_daa = ?12 AND o.active_from = ?13 AND o.reserve IS ?14 AND k.h = ?15",
+        )?
+        .exists(params![
+            &cov.0[..],
+            blob(st.maker()),
+            (!model::is_unbound(st)).then(|| blob(st.token_cov_id())),
+            st.token_tpl_hash().map(blob),
+            model::extension_of(st).map(blob),
+            st.pair_tokens().map(|p| blob(p.b.cov_id)),
+            t.scale,
+            t.min_fill,
+            price,
+            t.tip,
+            t.tif,
+            t.expiry_daa,
+            t.active_from,
+            reserve,
+            &template(st.template_id()).hash[..],
+        ])?)
 }
 
 /// Whether the order `cov` is of a template this build pins, every one of which refuses a KIP-21
@@ -860,7 +911,7 @@ impl Processor {
     ) -> DbResult<()> {
         let ctx = BlockCtx::new(conn, header)?;
         for rec in recs {
-            let tx = super::historical_bid::for_replay(conn, rec)?;
+            let tx = super::historical_bid::for_replay(rec);
             self.apply_tx(conn, &ctx, &tx, Source::Replay(rec), delta)?;
             if let Some(full) = rec.prev_tx.as_ref().filter(|_| keep_prev_txs) {
                 if super::prev_txs::creates_tracked(conn, &rec.txid)? {
@@ -984,25 +1035,32 @@ impl Processor {
             let Some((_, cov)) = out.cov else { continue };
             if let Some(si) = spent.iter().position(|s| s.cov == cov) {
                 let after = match spent[si].act {
-                    Act::Cancel => match self.amend_of(conn, rec, &spent[si], j, &amends, seq, delta)? {
-                        Some((st, deadline)) => {
-                            spent[si].amend = Some(deadline);
-                            Some(st)
-                        }
-                        None => match self.sweep_of(conn, rec, &spent[si], j, &amends, seq, delta)? {
-                            Some(st) => {
-                                spent[si].sweep = true;
+                    Act::Cancel => {
+                        let rec = if super::historical_bid::holds(conn, &cov)? {
+                            super::historical_bid::continued(rec, j, spent[si].input_idx, spent[si].before.as_ref(), &amends)
+                        } else {
+                            std::borrow::Cow::Borrowed(rec)
+                        };
+                        match self.amend_of(conn, &rec, &spent[si], j, &amends, seq, delta)? {
+                            Some((st, deadline)) => {
+                                spent[si].amend = Some(deadline);
                                 Some(st)
                             }
-                            None => match self.claim_of(conn, rec, &spent[si], j)? {
-                                Some((st, released)) => {
-                                    spent[si].claim = Some(released);
+                            None => match self.sweep_of(conn, &rec, &spent[si], j, &amends, seq, delta)? {
+                                Some(st) => {
+                                    spent[si].sweep = true;
                                     Some(st)
                                 }
-                                None => None,
+                                None => match self.claim_of(conn, &rec, &spent[si], j)? {
+                                    Some((st, released)) => {
+                                        spent[si].claim = Some(released);
+                                        Some(st)
+                                    }
+                                    None => None,
+                                },
                             },
-                        },
-                    },
+                        }
+                    }
                     Act::Fill(n)
                         if matches!(source, Source::Replay(original)
                         if super::historical_bid::is_fill(&original.inputs[spent[si].input_idx])) =>
@@ -1306,13 +1364,8 @@ impl Processor {
             .query_map(params![&token.0[..], &tpl, Self::RELIST_MAX], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))?
             .collect::<rusqlite::Result<_>>()?;
         for (cov, contract, span, daa, value) in rows {
-            let Some(id) = TemplateId::from_name(&contract) else { continue };
-            let Ok(state) = AnyState::decode(id, &span) else { continue };
-            let Ok(cov) = Hash32::from_slice(&cov).ok_or(()) else { continue };
-            let (listed, reason) = match crate::sanity::check(&state) {
-                Err(why) => (false, Some(why)),
-                Ok(()) => self.listing(conn, &state, order_ext_commit(conn, &cov)?, daa.max(0) as u64, value.max(0) as u64)?,
-            };
+            let Some(cov) = Hash32::from_slice(&cov) else { continue };
+            let Some((listed, reason)) = self.listing_of_stored(conn, &cov, &contract, &span, daa, value)? else { continue };
             if !listed && reason.as_deref() == Some("token_program_conflict") {
                 continue;
             }
@@ -1327,6 +1380,91 @@ impl Processor {
             ])?;
         }
         Ok(())
+    }
+
+    /// The listing rules on a stored state of an order, with the DAA score and the KAS of its output. `None` when the state
+    /// does not decode.
+    fn listing_of_stored(
+        &self,
+        conn: &Connection,
+        cov: &Hash32,
+        contract: &str,
+        span: &[u8],
+        daa: i64,
+        value: i64,
+    ) -> DbResult<Option<(bool, Option<String>)>> {
+        let Some(id) = TemplateId::from_name(contract) else { return Ok(None) };
+        let Ok(state) = AnyState::decode(id, span) else { return Ok(None) };
+        Ok(Some(match crate::sanity::check(&state) {
+            Err(why) => (false, Some(why)),
+            Ok(()) => self.listing(conn, &state, order_ext_commit(conn, cov)?, daa.max(0) as u64, value.max(0) as u64)?,
+        }))
+    }
+
+    /// Lists the open orders of `token` again by the scale its declaration fixes. Returns how many came into the books and how
+    /// many left them.
+    ///
+    /// A launch proof fetched from a peer can come after orders that were listed without it. An index that captured the
+    /// declaration refused those at another scale (`non_standard_scale`), and listed those at the declared scale even
+    /// where the program of the token has another default. So does this one from here on. The exits of an if-done entry come
+    /// back with it, also when the entry itself is complete.
+    ///
+    /// It is an offline tool's step, not a block's, so it leaves no `order_amends` row. A reorg that takes back an amend from
+    /// before it brings back the listing of that time too.
+    pub fn relist_declared(&self, conn: &Connection, token: &Hash32) -> DbResult<(usize, usize)> {
+        // A registry entry fixes the scale of its token, whatever is declared.
+        if self.tokens.get(token).is_some() {
+            return Ok((0, 0));
+        }
+        let Some(scale) = super::reads::open_standard_scale(conn, token, None)? else { return Ok((0, 0)) };
+        let left = conn.execute(
+            "UPDATE orders SET listed = 0, unlisted_reason = 'non_standard_scale' \
+             WHERE token_id = (SELECT id FROM ids WHERE h = ?1) AND quote_id IS NULL AND listed = 1 AND scale > 0 AND scale != ?2 \
+             AND id IN (SELECT order_id FROM order_state WHERE status IN ('open', 'partial'))",
+            params![&token.0[..], scale],
+        )?;
+        // As of the latest amend, which was judged when it came, else as of the placement.
+        // A lean store drops the output of an amend once a fill has spent it. Such an order is judged as it was placed.
+        type Row = (Vec<u8>, String, Vec<u8>, i64, i64, bool);
+        let rows: Vec<Row> = conn
+            .prepare(concat!(
+                "SELECT o.covenant_id, o.contract, COALESCE(",
+                sql_ustate!("a", "o"),
+                ", ",
+                sql_genesis!("o"),
+                "), COALESCE(a.created_daa, o.genesis_daa), COALESCE(a.value, o.genesis_value, u.value), \
+                 o.id IN (SELECT order_id FROM order_state WHERE status IN ('open', 'partial')) AS live FROM orders o \
+                 LEFT JOIN order_utxos u ON u.txid = o.genesis_txid AND u.idx = o.genesis_out \
+                 LEFT JOIN order_utxos a ON a.order_id = o.id AND a.txid = (SELECT e.txid FROM order_events e \
+                 WHERE e.order_id = o.id AND e.kind = 'amend' ORDER BY e.id DESC LIMIT 1)",
+                sql_order_ids!("o"),
+                " WHERE o.token_id = (SELECT id FROM ids WHERE h = ?1) AND o.quote_id IS NULL AND o.listed = 0 \
+                 AND o.unlisted_reason = 'non_standard_scale' AND o.scale = ?2 AND COALESCE(o.genesis_value, u.value) IS NOT NULL \
+                 AND (live OR EXISTS (SELECT 1 FROM orders x JOIN order_state s ON s.order_id = x.id WHERE x.parent = o.covenant_id \
+                 AND x.unlisted_reason = 'parent_unlisted' AND s.status IN ('open', 'partial'))) \
+                 ORDER BY o.genesis_block, o.covenant_id"
+            ))?
+            .query_map(params![&token.0[..], scale], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)))?
+            .collect::<rusqlite::Result<_>>()?;
+        let mut came = 0;
+        for (cov, contract, span, daa, value, live) in rows {
+            let Some(cov) = Hash32::from_slice(&cov) else { continue };
+            let Some((listed, reason)) = self.listing_of_stored(conn, &cov, &contract, &span, daa, value)? else { continue };
+            conn.execute(
+                "UPDATE orders SET listed = ?2, unlisted_reason = ?3 WHERE covenant_id = ?1",
+                params![&cov.0[..], listed as i64, reason],
+            )?;
+            if listed {
+                came += usize::from(live);
+                came += conn
+                    .prepare_cached(
+                        "UPDATE orders SET listed = 1, unlisted_reason = NULL WHERE parent = ?1 AND unlisted_reason = 'parent_unlisted' \
+                         AND EXISTS (SELECT 1 FROM order_state s WHERE s.order_id = orders.id AND s.status IN ('open', 'partial'))",
+                    )?
+                    .execute([&cov.0[..]])?;
+            }
+        }
+        Ok((came, left))
     }
 
     /// Unlists the orders of `token` that pin a program its holdings do not prove.
@@ -2064,7 +2202,18 @@ impl Processor {
             },
             _ => Act::Unknown,
         };
-        let before = reveal.as_ref().and_then(|r| AnyState::decode(r.template, &r.state).ok());
+        let mut before = reveal.as_ref().and_then(|r| AnyState::decode(r.template, &r.state).ok());
+        // The covenant keeps an order's terms in every entry but `cancel`. So a reveal proves the state of the order, also
+        // where the store could not derive it, unless a cancel of the maker put another state behind the id.
+        let act = if !u.proven && left_unproven(conn, &u.covenant_id)? {
+            before = None;
+            match act {
+                Act::Cancel | Act::Refund => act,
+                _ => Act::Unknown,
+            }
+        } else {
+            act
+        };
         Ok(Some(Spent {
             cov: u.covenant_id,
             order,
@@ -3068,6 +3217,10 @@ const STORED_FILLED_SQL: &str = concat!("SELECT filled_amount FROM order_state W
 const LAST_EVENT_SQL: &str =
     concat!("SELECT block_seq, daa FROM order_events WHERE order_id = ", order_of!("?1"), " ORDER BY id DESC LIMIT 1");
 
+/// A cancel that left the order unproven, one seek of `order_events_unproven`.
+const LEFT_UNPROVEN_SQL: &str =
+    concat!("SELECT 1 FROM order_events WHERE order_id = ", order_of!("?1"), " AND kind = 'cancel' AND closes = 0");
+
 /// The newest closing event of an order, one seek of `order_events_closes`.
 const CLOSING_EVENT_SQL: &str = concat!(
     "SELECT kind, amount, json_extract(kob_dtext(detail), '$.ended_short') FROM order_events WHERE order_id = ",
@@ -3624,6 +3777,9 @@ impl Processor {
     /// Every output of such an order is closed, for example by `CloseGap`. The output and its
     /// custody become live again, and an `update` event marks the import. It returns `false`, with
     /// nothing changed, when the order still has a live output or the template differs.
+    ///
+    /// A state of other terms than the stored ones comes from a cancel of the maker. Its AMEND record, if there was one, is
+    /// in the gap, so it is unproven as on the chain: the output is live again, and its state stays unknown.
     #[allow(clippy::too_many_arguments)]
     fn revive(
         &self,
@@ -3651,7 +3807,8 @@ impl Processor {
         }
         let state = st.encode();
         conn.prepare_cached("DELETE FROM order_utxos WHERE txid = ?1 AND idx = ?2")?.execute(params![&txid.0[..], index])?;
-        self.insert_utxo(conn, cov, &txid, index, value, spk, Some(&state), 0, daa)?;
+        let proven = has_stored_terms(conn, cov, st)?;
+        self.insert_utxo(conn, cov, &txid, index, value, spk, proven.then_some(&state[..]), 0, daa)?;
         let token = Hash32(st.token_cov_id());
         if let Some(c) = custody {
             conn.prepare_cached(concat!(
@@ -3667,7 +3824,8 @@ impl Processor {
             };
             self.custody_holding(conn, cov, st, c, ext, 0, daa)?;
         }
-        self.gap_event(conn, cov, &txid, daa, "update", false, json!({"reason": "import_revive"}))?;
+        let kind = if proven { "update" } else { "cancel" };
+        self.gap_event(conn, cov, &txid, daa, kind, false, json!({"reason": "import_revive"}))?;
         refresh_order_state(conn, cov)?;
         delta.orders.insert(*cov);
         delta.tokens.insert(token);
@@ -4111,6 +4269,8 @@ mod tests {
         assert!(p.contains("order_utxos_live (order_id=?") && !p.contains("TEMP B-TREE"), "{p}");
         let p = plan(CLOSING_EVENT_SQL);
         assert!(p.contains("order_events_closes (order_id=?"), "{p}");
+        let p = plan(LEFT_UNPROVEN_SQL);
+        assert!(p.contains("order_events_unproven (order_id=?"), "{p}");
         let p = plan(STORED_FILLED_SQL);
         assert!(p.contains("order_state USING INTEGER PRIMARY KEY"), "{p}");
     }
