@@ -324,6 +324,49 @@ fn copy_dir(from: &std::path::Path, to: &std::path::Path) {
     }
 }
 
+/// A preparation still waiting for its genesis lives only in the database. A new indexer
+/// needs it after the node has pruned the preparation, even with the whole record log.
+#[tokio::test]
+async fn a_restored_indexer_recognizes_a_token_prepared_before_the_pruning_point() {
+    let source = tempfile::tempdir().unwrap();
+    let dest = tempfile::tempdir().unwrap();
+    let node = MockNode::new("testnet-10");
+    let live = Indexer::open(test_config(source.path(), &node)).unwrap();
+    let prep = kcc23_prep(1, kob_protocol::kcc23::encode(KCC23_EXAMPLE).unwrap());
+    let (genesis, cov) = kcc23_genesis(&prep, 0, 1);
+    node.push_block(vec![kcc23_wire(&prep, true)]);
+    // The placement and fill give the archive a log and a cursor past the preparation.
+    ask_and_fill(&World::new(), &node, P250);
+    sync(&live.follower(node.clone())).await;
+
+    // Take the database and log at the same cursor, with no writes between the copies.
+    let cfg = test_config(dest.path(), &node);
+    copy_dir(&live.cfg.records_dir(), &cfg.records_dir());
+    live.ingest.lock().unwrap().conn().execute("VACUUM INTO ?1", [cfg.db_path().to_str().unwrap()]).unwrap();
+    node.set_retention_floor(2); // The preparation was in block 1.
+    let restored = Indexer::open(cfg).unwrap();
+    assert_eq!(restored.health.snapshot().cursor_hash, Some(node.tip()));
+
+    node.push_block(vec![kcc23_wire(&genesis, true)]);
+    for idx in [&live, &restored] {
+        sync(&idx.follower(node.clone())).await;
+        let ing = idx.ingest.lock().unwrap();
+        let json = kobd::indexer::kcc23::proof_json(ing.conn(), &cov).unwrap().unwrap();
+        let proof: kob_protocol::kcc23::LaunchProof = serde_json::from_str(&json).unwrap();
+        assert_eq!(proof.verify().unwrap().covenant_id, cov.0);
+    }
+    assert_eq!(snap(&restored), snap(&live));
+
+    // A fresh follower reaches the very same tip without seeing the preparation.
+    let fresh = tempfile::tempdir().unwrap();
+    let mut cfg = test_config(fresh.path(), &node);
+    cfg.start = StartMode::PruningPoint;
+    let late = Indexer::open(cfg).unwrap();
+    sync(&late.follower(node.clone())).await;
+    assert_eq!(late.health.snapshot().cursor_hash, Some(node.tip()));
+    assert!(kobd::indexer::kcc23::proof_json(late.ingest.lock().unwrap().conn(), &cov).unwrap().is_none());
+}
+
 fn restore_db(cfg: &IndexerConfig, backup: &std::path::Path) {
     for ext in ["-wal", "-shm"] {
         let mut p = cfg.db_path().into_os_string();
