@@ -24,6 +24,12 @@ store, moderation rows, imports, gap operations, torn frames, skipped frames or 
 An initial history marker is preserved. Between log checkpoints the database can have a newer
 cursor. The last frame must match its recorded log position.
 
+Replay recognizes the plain `KobBid` retired by `a163fa7` (hash prefix `3dbfad20`).
+It verifies the original placement script and covenant ID. The four-argument fill uses
+the old refund position `outputs - 1 - input`. Replay and archive checks require that
+the revealed script matches the recorded outpoint. The order keeps its retired hash
+and remains cancel-only. Other unsupported reveals still prevent publication.
+
 Publish only the resulting directory. Serve it as static files over HTTPS with Content-Length,
 no redirects or transfer encoding. Peers can copy and serve those files independently. No
 service starts automatically. Distribute the printed public key, first log start hash and

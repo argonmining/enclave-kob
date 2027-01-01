@@ -303,6 +303,9 @@ fn inspect(root: &Path, network: &str) -> Result<Checkpoint> {
     let mut end = None;
     let stream = recordlog::for_each_from::<anyhow::Error>(&root.join("records"), 0, None, |n, b| {
         first.get_or_insert(b.start);
+        for rec in b.blocks.iter().flat_map(|block| &block.txs) {
+            crate::indexer::historical_bid::check(&c, rec)?;
+        }
         // An explicit initial hash may set the history marker. A later rebase or
         // import cannot be represented as continuous chain-derived history.
         for op in b.ops {
